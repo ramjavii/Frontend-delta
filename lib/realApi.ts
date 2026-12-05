@@ -23,6 +23,22 @@ import { localAuthSystem, ensureDefaultUser } from "./localStorageAuth"
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8080"
 
+/** Error carrying the HTTP status. Network failures surface as plain TypeErrors (no status). */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
+    super(message)
+    this.name = "ApiError"
+  }
+}
+
+/** True when the backend answered (so local fallbacks must not be used). */
+const backendResponded = (error: unknown) => error instanceof ApiError
+
+const LOCAL_TOKEN_PREFIX = "local-auth-token-"
+
 /**
  * Real API client that makes actual HTTP requests to the backend
  * Falls back to local storage authentication when the backend is unavailable
@@ -77,13 +93,14 @@ const fetchAPI = async (endpoint: string, method = "GET", body?: Record<string, 
         errorMessage = `API Error: ${response.status}`
       }
 
-      throw new Error(errorMessage)
+      throw new ApiError(errorMessage, response.status)
     }
 
     // Parse JSON response
     return await response.json()
   } catch (error) {
-    console.error(`API Error (${endpoint}):`, error)
+    // An expired session is expected and handled by callers
+    if (!(error instanceof ApiError && error.status === 401)) console.error(`API Error (${endpoint}):`, error)
     throw error
   }
 }
@@ -92,10 +109,11 @@ const fetchAPI = async (endpoint: string, method = "GET", body?: Record<string, 
 export const authAPI = {
   login: async (email: string, password: string): Promise<AuthResponse> => {
     try {
-      const response = (await fetchAPI("/auth/login", "POST", { email, password })) as AuthResponse
-      return response
+      return (await fetchAPI("/auth/login", "POST", { email, password })) as AuthResponse
     } catch (error) {
-      console.warn("Backend login failed, trying local auth:", error)
+      // Wrong credentials etc. come from the server and must not fall back to local demo accounts
+      if (backendResponded(error)) throw error
+      console.warn("Backend unreachable, using local demo auth:", error)
       const localResponse = localAuthSystem.loginUser({ email, password })
       if ("error" in localResponse) {
         throw new Error(localResponse.error)
@@ -104,13 +122,18 @@ export const authAPI = {
     }
   },
 
-  register: async (email: string, password: string, username: string): Promise<AuthResponse> => {
+  register: async (
+    email: string,
+    password: string,
+    username: string,
+    role: "student" | "teacher" = "student",
+  ): Promise<AuthResponse> => {
     try {
-      const response = (await fetchAPI("/auth/register", "POST", { email, password, username })) as AuthResponse
-      return response
+      return (await fetchAPI("/auth/register", "POST", { email, password, username, role })) as AuthResponse
     } catch (error) {
-      console.warn("Backend register failed, trying local auth:", error)
-      const result = localAuthSystem.registerUser({ email, password, username, role: "student" })
+      if (backendResponded(error)) throw error
+      console.warn("Backend unreachable, registering locally:", error)
+      const result = localAuthSystem.registerUser({ email, password, username, role })
       if (result.success) {
         const loginResponse = localAuthSystem.loginUser({ email, password })
         if ("error" in loginResponse) {
@@ -128,27 +151,33 @@ export const authAPI = {
     } catch (error) {
       console.warn("Backend logout failed, clearing local auth:", error)
     }
-    // Clear local storage
+    // Clear local session data
     if (typeof window !== "undefined") {
       localStorage.removeItem("currentUser")
+      localStorage.removeItem("delta_current_user")
       localStorage.removeItem("token")
     }
   },
 
   getCurrentUser: async (): Promise<User | null> => {
+    if (typeof window === "undefined") return null
+    const token = localStorage.getItem("token")
+    if (!token) return null
+    // Offline demo session created by the local fallback
+    if (token.startsWith(LOCAL_TOKEN_PREFIX)) return localAuthSystem.getCurrentUser()
+
     try {
-      // Try to fetch updated user data from backend first
       const updatedUser = (await fetchAPI("/users/me")) as User | null
-
-      // Update local storage with fresh data
-      if (typeof window !== "undefined") {
-        localStorage.setItem("delta_current_user", JSON.stringify(updatedUser))
-      }
-
+      localStorage.setItem("delta_current_user", JSON.stringify(updatedUser))
       return updatedUser
     } catch (error) {
-      console.warn("Backend getCurrentUser failed, falling back to local storage:", error)
-      // Fall back to local storage if backend is unavailable
+      if (error instanceof ApiError && error.status === 401) {
+        // Expired or revoked session
+        localStorage.removeItem("token")
+        localStorage.removeItem("delta_current_user")
+        return null
+      }
+      console.warn("Backend unreachable, using cached user:", error)
       return localAuthSystem.getCurrentUser()
     }
   },
@@ -380,11 +409,11 @@ export const calendarAPI = {
 
 // Problems API
 export const problemsAPI = {
-  getProblems: async (difficulty: string, topic: string, status: string, limit: number) => {
-    const encodedDiff = encodeURIComponent(difficulty)
-    const encodedtopic = encodeURIComponent(topic)
-
-    return await fetchAPI(`/problems/difficulty/${encodedDiff.toString()}/${encodedtopic.toString()}`) as Problem[]
+  /** Lists problems. "all" is sent for any filter that isn't set. */
+  getProblems: async (difficulty = "all", topic = "all"): Promise<Problem[]> => {
+    return (await fetchAPI(
+      `/problems/difficulty/${encodeURIComponent(difficulty)}/${encodeURIComponent(topic)}`,
+    )) as Problem[]
   },
 
   getProblem: async (id: number): Promise<Problem> => {
@@ -469,10 +498,11 @@ export const forumAPI = {
   votePost: async (
     postId: number,
     voteType: "up" | "down",
-  ): Promise<{ success: boolean; newVoteCount: { up: number; down: number } }> => {
+  ): Promise<{ success: boolean; newVoteCount: { up: number; down: number }; userVote?: "up" | "down" | null }> => {
     return (await fetchAPI(`/forum/posts/${postId}/vote`, "POST", { voteType })) as {
       success: boolean
       newVoteCount: { up: number; down: number }
+      userVote?: "up" | "down" | null
     }
   },
 
@@ -505,7 +535,7 @@ export const mockExamAPI = {
     return (await fetchAPI(`/documents/view/${id}`)) as PDFDocument
   },
 
-  uploadDocument: async (requestBody: any): Promise<PDFDocument> => {
+  uploadDocument: async (requestBody: Record<string, unknown>): Promise<PDFDocument> => {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json'
     }

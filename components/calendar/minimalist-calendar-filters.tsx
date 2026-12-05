@@ -72,39 +72,39 @@ export function MinimalistCalendarFilters({
             <DropdownMenuTrigger asChild>
               <button
                 className={cn(
-                  "flex items-center gap-2 px-3 py-1.5 bg-[#151515] hover:bg-[#222] rounded-full transition-all",
+                  "flex items-center gap-2 px-3 py-1.5 bg-muted hover:bg-accent rounded-full transition-all",
                   hasActiveFilters && "border border-[var(--accent-blue)]",
                 )}
               >
                 <Filter className="h-4 w-4" />
                 Filters
                 {hasActiveFilters && (
-                  <span className="ml-1 h-5 w-5 flex items-center justify-center bg-[var(--accent-blue)] text-white text-xs rounded-full">
+                  <span className="ml-1 h-5 w-5 flex items-center justify-center bg-primary text-white text-xs rounded-full">
                     {selectedEventTypes.length + selectedPriorities.length}
                   </span>
                 )}
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="bg-[#111] border-[#222] rounded-xl">
+            <DropdownMenuContent align="start" className="bg-card border-border rounded-xl">
               <DropdownMenuLabel>Event Types</DropdownMenuLabel>
               {eventTypes.map((type) => (
                 <DropdownMenuCheckboxItem
                   key={type.value}
                   checked={selectedEventTypes.includes(type.value)}
                   onCheckedChange={() => toggleEventType(type.value)}
-                  className="focus:bg-[#151515]"
+                  className="focus:bg-muted"
                 >
                   {type.label}
                 </DropdownMenuCheckboxItem>
               ))}
-              <DropdownMenuSeparator className="bg-[#222]" />
+              <DropdownMenuSeparator className="bg-border" />
               <DropdownMenuLabel>Priority</DropdownMenuLabel>
               {priorities.map((priority) => (
                 <DropdownMenuCheckboxItem
                   key={priority.value}
                   checked={selectedPriorities.includes(priority.value)}
                   onCheckedChange={() => togglePriority(priority.value)}
-                  className="focus:bg-[#151515]"
+                  className="focus:bg-muted"
                 >
                   <div className="flex items-center">
                     <span className="w-3 h-3 rounded-full mr-2" style={{ backgroundColor: priority.color }} />
@@ -114,10 +114,10 @@ export function MinimalistCalendarFilters({
               ))}
               {hasActiveFilters && (
                 <>
-                  <DropdownMenuSeparator className="bg-[#222]" />
+                  <DropdownMenuSeparator className="bg-border" />
                   <div className="px-2 py-1.5">
                     <button
-                      className="w-full text-xs py-1.5 px-3 bg-[#151515] hover:bg-[#222] rounded-md transition-all"
+                      className="w-full text-xs py-1.5 px-3 bg-muted hover:bg-accent rounded-md transition-all"
                       onClick={() => {
                         onClearFilters()
                         setIsOpen(false)
@@ -134,7 +134,7 @@ export function MinimalistCalendarFilters({
           {hasActiveFilters && (
             <button
               onClick={onClearFilters}
-              className="flex items-center text-sm px-3 py-1.5 hover:bg-[#151515] rounded-full transition-all"
+              className="flex items-center text-sm px-3 py-1.5 hover:bg-muted rounded-full transition-all"
             >
               <X className="h-4 w-4 mr-1" />
               Clear
@@ -152,8 +152,8 @@ export function MinimalistCalendarFilters({
                   className={cn(
                     "px-3 py-1.5 text-sm rounded-full flex items-center transition-all",
                     selectedEventTypes.includes(type.value)
-                      ? "bg-[var(--accent-blue)] text-white"
-                      : "bg-[#151515] hover:bg-[#222]",
+                      ? "bg-primary text-white"
+                      : "bg-muted hover:bg-accent",
                   )}
                   onClick={() => toggleEventType(type.value)}
                 >
@@ -172,7 +172,7 @@ export function MinimalistCalendarFilters({
                   key={priority.value}
                   className={cn(
                     "px-3 py-1.5 text-sm rounded-full flex items-center transition-all",
-                    selectedPriorities.includes(priority.value) ? "text-white" : "bg-[#151515] hover:bg-[#222]",
+                    selectedPriorities.includes(priority.value) ? "text-white" : "bg-muted hover:bg-accent",
                   )}
                   style={{
                     backgroundColor: selectedPriorities.includes(priority.value) ? priority.color : undefined,
@@ -188,7 +188,7 @@ export function MinimalistCalendarFilters({
 
           {hasActiveFilters && (
             <button
-              className="flex items-center text-sm px-3 py-1.5 hover:bg-[#151515] rounded-full transition-all ml-auto self-end"
+              className="flex items-center text-sm px-3 py-1.5 hover:bg-muted rounded-full transition-all ml-auto self-end"
               onClick={onClearFilters}
             >
               <X className="h-4 w-4 mr-1" />

@@ -3,10 +3,11 @@
 import { useState, useEffect } from "react"
 import { forumAPI } from "@/lib/realApi"
 import type { ForumPost } from "@/lib/types"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
+import { EmptyState } from "@/components/page-header"
+import { tone } from "@/lib/tones"
+import { cn } from "@/lib/utils"
 import { ArrowUp, ArrowDown, MessageSquare, Eye, CheckCircle, Pin, Lock, Clock, User } from "lucide-react"
 import Link from "next/link"
 import { parseISO, formatDistanceToNow } from "date-fns"
@@ -35,7 +36,7 @@ export default function ForumPostList({ categoryId, searchQuery }: ForumPostList
           sortBy,
           limit: 50 
         })
-        setPosts(data.posts)
+        setPosts(data?.posts ?? [])
       } catch (error) {
         console.error("Failed to fetch posts:", error)
         toast({
@@ -67,53 +68,30 @@ export default function ForumPostList({ categoryId, searchQuery }: ForumPostList
     setFilteredPosts(filtered)
   }, [posts, searchQuery])
 
-  const handleVote = async (postId: number, voteType: 'up' | 'down') => {
+  const handleVote = async (postId: number, voteType: "up" | "down") => {
     try {
-      const post = posts.find(p => p.id === postId)
-      if (!post) return
-
-      // If user is clicking the same vote type, we want to toggle it off
-      // If clicking different vote type, change to that type
-      const isSameVote = post.userVote === voteType
-      
-      // For toggling off, we'll need to call a different approach
-      // Since the API doesn't support 'remove', we'll handle the UI state directly
-      if (isSameVote) {
-        // Toggle off by updating UI state manually
-        setPosts(posts.map(p => 
-          p.id === postId 
-            ? { 
-                ...p, 
-                votesUp: voteType === 'up' ? p.votesUp - 1 : p.votesUp,
-                votesDown: voteType === 'down' ? p.votesDown - 1 : p.votesDown,
-                userVote: null
-              }
-            : p
-        ))
-        return
-      }
-      
-      // Call API for new vote or vote change
+      // Voting the same way again removes the vote; the server handles the toggle
       const result = await forumAPI.votePost(postId, voteType)
-      
       if (result.success) {
-        setPosts(posts.map(p => 
-          p.id === postId 
-            ? { 
-                ...p, 
-                votesUp: result.newVoteCount.up,
-                votesDown: result.newVoteCount.down,
-                userVote: voteType
-              }
-            : p
-        ))
+        setPosts((prev) =>
+          prev.map((p) =>
+            p.id === postId
+              ? {
+                  ...p,
+                  votesUp: result.newVoteCount.up,
+                  votesDown: result.newVoteCount.down,
+                  userVote: result.userVote !== undefined ? result.userVote : p.userVote === voteType ? null : voteType,
+                }
+              : p,
+          ),
+        )
       }
     } catch (error) {
       console.error("Failed to vote:", error)
       toast({
         variant: "destructive",
-        title: "Error",
-        description: "Failed to register vote. Please try again.",
+        title: "Couldn't register your vote",
+        description: error instanceof Error ? error.message : "Please try again.",
       })
     }
   }
@@ -123,7 +101,7 @@ export default function ForumPostList({ categoryId, searchQuery }: ForumPostList
     
     if (post.isSticky) {
       badges.push(
-        <Badge key="sticky" variant="secondary" className="bg-yellow-100 text-yellow-800">
+        <Badge key="sticky" variant="outline" className={tone.yellow}>
           <Pin className="h-3 w-3 mr-1" />
           Pinned
         </Badge>
@@ -132,7 +110,7 @@ export default function ForumPostList({ categoryId, searchQuery }: ForumPostList
     
     if (post.isLocked) {
       badges.push(
-        <Badge key="locked" variant="destructive">
+        <Badge key="locked" variant="outline" className={tone.red}>
           <Lock className="h-3 w-3 mr-1" />
           Locked
         </Badge>
@@ -141,7 +119,7 @@ export default function ForumPostList({ categoryId, searchQuery }: ForumPostList
     
     if (post.isAnswered) {
       badges.push(
-        <Badge key="answered" variant="default" className="bg-green-100 text-green-800">
+        <Badge key="answered" variant="outline" className={tone.green}>
           <CheckCircle className="h-3 w-3 mr-1" />
           Answered
         </Badge>
@@ -151,164 +129,127 @@ export default function ForumPostList({ categoryId, searchQuery }: ForumPostList
     return badges
   }
 
-  if (isLoading) {
-    return (
-      <div className="space-y-4">
-        {Array.from({ length: 5 }).map((_, index) => (
-          <Card key={index} className="animate-pulse">
-            <CardHeader>
-              <div className="h-6 w-3/4 rounded bg-muted"></div>
-              <div className="h-4 w-1/2 rounded bg-muted"></div>
-            </CardHeader>
-            <CardContent>
-              <div className="h-20 rounded bg-muted"></div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    )
-  }
+  const sortOptions: { value: SortOption; label: string }[] = [
+    { value: "recent", label: "Recent" },
+    { value: "popular", label: "Popular" },
+    { value: "answered", label: "Answered" },
+    { value: "unanswered", label: "Unanswered" },
+  ]
 
   return (
-    <div className="space-y-6">
-      {/* Sorting Controls */}
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold">
-          {filteredPosts.length} Post{filteredPosts.length !== 1 ? 's' : ''}
-          {searchQuery && ` matching "${searchQuery}"`}
-        </h3>
-        <Select value={sortBy} onValueChange={(value: SortOption) => setSortBy(value)}>
-          <SelectTrigger className="w-40">
-            <SelectValue placeholder="Sort by" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="recent">Most Recent</SelectItem>
-            <SelectItem value="popular">Most Popular</SelectItem>
-            <SelectItem value="answered">Answered</SelectItem>
-            <SelectItem value="unanswered">Unanswered</SelectItem>
-          </SelectContent>
-        </Select>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          {isLoading ? "Loading…" : `${filteredPosts.length} post${filteredPosts.length !== 1 ? "s" : ""}`}
+          {searchQuery && !isLoading && ` matching “${searchQuery}”`}
+        </p>
+        <div className="inline-flex rounded-lg border bg-card p-1">
+          {sortOptions.map((o) => (
+            <button
+              key={o.value}
+              onClick={() => setSortBy(o.value)}
+              className={cn(
+                "rounded-md px-3 py-1 text-sm transition-colors",
+                sortBy === o.value ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Posts List */}
-      <div className="space-y-4">
-        {filteredPosts.length === 0 ? (
-          <Card>
-            <CardContent className="py-12 text-center">
-              <MessageSquare className="mx-auto h-12 w-12 text-muted-foreground" />
-              <h3 className="mt-4 text-lg font-medium">No posts found</h3>
-              <p className="text-muted-foreground">
-                {searchQuery 
-                  ? `No posts match your search for "${searchQuery}"`
-                  : "Be the first to start a discussion in this category!"
-                }
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          filteredPosts.map((post) => (
-            <Card key={post.id} className="hover:shadow-md transition-shadow">
-              <CardHeader className="pb-2">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <Link 
-                      href={`/forum/${post.id}`}
-                      className="group"
-                    >
-                      <CardTitle className="text-xl group-hover:text-primary transition-colors">
-                        {post.title}
-                      </CardTitle>
-                    </Link>
-                    <CardDescription className="flex items-center gap-2 mt-1">
-                      <span className="flex items-center gap-1">
-                        <User className="h-3 w-3" />
-                        {post.authorName}
-                      </span>
-                      <span>•</span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {formatDistanceToNow(parseISO(post.createdAt), { addSuffix: true })}
-                      </span>
-                      <span>•</span>
-                      <Badge 
-                        variant="outline" 
-                        style={{ borderColor: post.categoryColor, color: post.categoryColor }}
-                      >
-                        {post.categoryName}
-                      </Badge>
-                    </CardDescription>
-                  </div>
-                  
-                  {/* Voting Controls */}
-                  <div className="flex flex-col items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleVote(post.id, 'up')}
-                      className={`h-8 w-8 p-0 ${post.userVote === 'up' ? 'text-green-600' : ''}`}
-                    >
-                      <ArrowUp className="h-4 w-4" />
-                    </Button>
-                    <span className="text-sm font-medium text-center min-w-[2ch]">
-                      {post.votesUp - post.votesDown}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleVote(post.id, 'down')}
-                      className={`h-8 w-8 p-0 ${post.userVote === 'down' ? 'text-red-600' : ''}`}
-                    >
-                      <ArrowDown className="h-4 w-4" />
-                    </Button>
-                  </div>
+      {isLoading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-32" />
+          ))}
+        </div>
+      ) : filteredPosts.length === 0 ? (
+        <EmptyState
+          icon={MessageSquare}
+          title="No posts found"
+          description={searchQuery ? `Nothing matches “${searchQuery}”.` : "Be the first to start a discussion here."}
+        />
+      ) : (
+        <ul className="space-y-3">
+          {filteredPosts.map((post) => (
+            <li key={post.id} className="flex gap-4 rounded-xl border bg-card p-4 transition-colors hover:border-foreground/20 sm:p-5">
+              {/* Votes */}
+              <div className="flex flex-col items-center gap-0.5">
+                <button
+                  onClick={() => handleVote(post.id, "up")}
+                  aria-label="Upvote"
+                  className={cn(
+                    "grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                    post.userVote === "up" && "bg-success/10 text-success",
+                  )}
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+                <span className="font-display text-sm font-semibold tabular">{post.votesUp - post.votesDown}</span>
+                <button
+                  onClick={() => handleVote(post.id, "down")}
+                  aria-label="Downvote"
+                  className={cn(
+                    "grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                    post.userVote === "down" && "bg-destructive/10 text-destructive",
+                  )}
+                >
+                  <ArrowDown className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span
+                    className="rounded-full px-2 py-0.5 font-medium"
+                    style={{ backgroundColor: `${post.categoryColor}26`, color: post.categoryColor }}
+                  >
+                    {post.categoryName}
+                  </span>
+                  {getPostStatus(post)}
                 </div>
+                <Link href={`/forum/${post.id}`} className="group">
+                  <h3 className="mt-2 font-display text-lg font-semibold leading-snug transition-colors group-hover:text-primary">
+                    {post.title}
+                  </h3>
+                </Link>
+                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{post.content}</p>
 
-                {/* Status Badges */}
-                {getPostStatus(post).length > 0 && (
-                  <div className="flex gap-2 flex-wrap">
-                    {getPostStatus(post)}
-                  </div>
-                )}
-              </CardHeader>
-
-              <CardContent>
-                <p className="text-muted-foreground text-sm mb-3 line-clamp-2">
-                  {post.content}
-                </p>
-
-                {/* Tags */}
-                {post.tags.length > 0 && (
-                  <div className="flex gap-1 flex-wrap mb-3">
-                    {post.tags.map((tag, index) => (
-                      <Badge key={index} variant="secondary" className="text-xs">
+                {post.tags?.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {post.tags.map((tag) => (
+                      <span key={tag} className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
                         #{tag}
-                      </Badge>
+                      </span>
                     ))}
                   </div>
                 )}
 
-                {/* Post Stats */}
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                  <div className="flex items-center gap-4">
-                    <span className="flex items-center gap-1">
-                      <MessageSquare className="h-4 w-4" />
-                      {post.commentCount} {post.commentCount === 1 ? 'comment' : 'comments'}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Eye className="h-4 w-4" />
-                      {post.views} {post.views === 1 ? 'view' : 'views'}
-                    </span>
-                  </div>
-                  
-                  <span>
-                    Last activity {formatDistanceToNow(parseISO(post.lastActivityAt), { addSuffix: true })}
+                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <User className="h-3.5 w-3.5" />
+                    {post.authorName}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5" />
+                    {formatDistanceToNow(parseISO(post.createdAt), { addSuffix: true })}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    {post.commentCount}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Eye className="h-3.5 w-3.5" />
+                    {post.views}
                   </span>
                 </div>
-              </CardContent>
-            </Card>
-          ))
-        )}
-      </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

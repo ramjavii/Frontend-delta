@@ -1,19 +1,22 @@
 "use client"
 
-import React, { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { problemsAPI } from "@/lib/realApi"
 import type { Problem, SubmitAnswerResponse } from "@/lib/types"
 import { useToast } from "@/components/ui/use-toast"
 import { useAuth } from "@/contexts/auth-context"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
+import { EmptyState } from "@/components/page-header"
+import { difficultyTone } from "@/lib/tones"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { Badge } from "@/components/ui/badge"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { ArrowLeft, Clock, CheckCircle, XCircle, Trophy, Coins } from "lucide-react"
+import { ArrowLeft, ArrowRight, BookOpen, Clock, CheckCircle, XCircle, Trophy, Coins, Zap } from "lucide-react"
 import Link from "next/link"
 
 export default function ProblemDetailPage() {
@@ -62,8 +65,9 @@ export default function ProblemDetailPage() {
         setProblem(foundProblem)
         
         // Initialize timer if the problem has a time limit
+        // timeLimit is stored in minutes; the countdown runs in seconds
         if (foundProblem.timeLimit) {
-          setTimeRemaining(foundProblem.timeLimit)
+          setTimeRemaining(foundProblem.timeLimit * 60)
         }
       } catch (error) {
         console.error("Failed to fetch problem:", error)
@@ -106,7 +110,9 @@ export default function ProblemDetailPage() {
       if (response.correct) {
         toast({
           title: "Correct! 🎉",
-          description: `Great job! You earned ${response.pointsEarned || 0} points and ${response.coinsEarned || 0} coins.`,
+          description: response.alreadySolved
+            ? "You've already solved this one, so no extra rewards this time."
+            : `Great job! You earned ${response.xpEarned || 0} XP and ${response.coinsEarned || 0} coins.`,
         })
       } else {
         toast({
@@ -133,211 +139,233 @@ export default function ProblemDetailPage() {
     return `${minutes}:${remainingSeconds.toString().padStart(2, '0')}`
   }
 
-  const getDifficultyColor = (difficulty: string) => {
-    switch (difficulty) {
-      case 'easy': return 'bg-green-100 text-green-800'
-      case 'medium': return 'bg-yellow-100 text-yellow-800'
-      case 'hard': return 'bg-red-100 text-red-800'
-      default: return 'bg-gray-100 text-gray-800'
-    }
-  }
+  const choices =
+    problem?.type === "true_false" && !problem.choices?.length ? ["True", "False"] : (problem?.choices ?? [])
+  const isChoice = choices.length > 0
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <div className="flex items-center gap-4">
-          <div className="h-8 w-8 animate-pulse rounded-md bg-muted"></div>
-          <div className="h-8 w-48 animate-pulse rounded-md bg-muted"></div>
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="space-y-4">
+          <Skeleton className="h-8 w-40" />
+          <Skeleton className="h-96" />
         </div>
-        <div className="h-96 animate-pulse rounded-lg bg-muted"></div>
+        <Skeleton className="h-72" />
       </div>
     )
   }
 
   if (!problem) {
     return (
-      <div className="flex flex-col items-center justify-center py-20">
-        <h2 className="text-2xl font-bold">Problem Not Found</h2>
-        <p className="text-muted-foreground mt-2">The requested problem could not be found.</p>
-        <Link href="/problems">
-          <Button className="mt-4">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Problems
+      <EmptyState
+        icon={BookOpen}
+        title="Problem not found"
+        description="The problem you're looking for doesn't exist or couldn't be loaded."
+        action={
+          <Button asChild>
+            <Link href="/problems">
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back to problems
+            </Link>
           </Button>
-        </Link>
-      </div>
+        }
+      />
     )
   }
 
+  const totalSeconds = (problem.timeLimit ?? 0) * 60
+  const lowTime = timeRemaining !== null && timeRemaining <= 60
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-4">
+      <Button asChild variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
         <Link href="/problems">
-          <Button variant="ghost" size="sm">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Problems
-          </Button>
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          All problems
         </Link>
-        <div className="flex items-center gap-2">
-          <Badge className={getDifficultyColor(problem.difficulty)}>
-            {problem.difficulty}
-          </Badge>
-          <Badge variant="outline">{problem.topic}</Badge>
-          <Badge variant="secondary">
-            <Trophy className="mr-1 h-3 w-3" />
-            {problem.pointValue} pts
-          </Badge>
-        </div>
-      </div>
+      </Button>
 
-      {/* Timer */}
-      {timeRemaining !== null && !isCompleted && (
-        <Card className="border-orange-200 bg-orange-50">
-          <CardContent className="flex items-center gap-3 p-4">
-            <Clock className="h-5 w-5 text-orange-600" />
-            <div className="flex-1">
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-orange-900">Time Remaining</span>
-                <span className="font-mono text-lg font-bold text-orange-700">
-                  {formatTime(timeRemaining)}
-                </span>
-              </div>
-              {problem.timeLimit && (
-                <Progress 
-                  value={(timeRemaining / problem.timeLimit) * 100} 
-                  className="mt-2 h-2"
-                />
-              )}
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
+        {/* Main column */}
+        <div className="space-y-6">
+          <section className="rounded-2xl border bg-card p-6 sm:p-8">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className={cn("capitalize", difficultyTone(problem.difficulty))}>
+                {problem.difficulty}
+              </Badge>
+              <Badge variant="secondary" className="font-normal capitalize">
+                {problem.topic}
+              </Badge>
+              <span className="ml-auto font-mono text-xs text-muted-foreground">#{problem.id}</span>
             </div>
-          </CardContent>
-        </Card>
-      )}
+            <h1 className="mt-4 font-display text-2xl font-semibold tracking-tight sm:text-3xl">{problem.title}</h1>
+            <p className="mt-4 whitespace-pre-wrap text-base leading-relaxed text-foreground/85">{problem.description}</p>
+          </section>
 
-      {/* Problem Content */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-2xl">{problem.title}</CardTitle>
-          <CardDescription className="text-base leading-relaxed">
-            {problem.description}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {/* Answer Input */}
-          {!isCompleted && (
-            <div className="space-y-4">
-              {problem.type === 'multiple-choice' && problem.choices ? (
-                <div className="space-y-3">
-                  <Label className="text-base font-medium">Select your answer:</Label>
-                  <RadioGroup value={selectedAnswer} onValueChange={setSelectedAnswer}>
-                    {problem.choices.map((choice, index) => (
-                      <div key={index} className="flex items-center space-x-2 p-3 rounded-lg border hover:bg-accent">
+          <section className="rounded-2xl border bg-card p-6 sm:p-8">
+            {!isCompleted ? (
+              <div className="space-y-5">
+                <h2 className="font-display text-lg font-semibold">Your answer</h2>
+                {isChoice ? (
+                  <RadioGroup value={selectedAnswer} onValueChange={setSelectedAnswer} className="grid gap-2 sm:grid-cols-2">
+                    {choices.map((choice, index) => (
+                      <Label
+                        key={index}
+                        htmlFor={`choice-${index}`}
+                        className={cn(
+                          "flex cursor-pointer items-center gap-3 rounded-lg border p-4 font-normal transition-colors hover:border-foreground/30",
+                          selectedAnswer === choice && "border-primary bg-primary/10",
+                        )}
+                      >
                         <RadioGroupItem value={choice} id={`choice-${index}`} />
-                        <Label 
-                          htmlFor={`choice-${index}`} 
-                          className="flex-1 cursor-pointer font-normal"
-                        >
-                          {choice}
-                        </Label>
-                      </div>
+                        <span className="font-mono text-xs text-muted-foreground">{String.fromCharCode(65 + index)}</span>
+                        <span className="flex-1">{choice}</span>
+                      </Label>
                     ))}
                   </RadioGroup>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <Label htmlFor="answer" className="text-base font-medium">
-                    Your answer:
-                  </Label>
+                ) : (
                   <Textarea
                     id="answer"
-                    placeholder="Enter your answer here..."
+                    placeholder="Type your answer…"
                     value={selectedAnswer}
                     onChange={(e) => setSelectedAnswer(e.target.value)}
-                    className="min-h-20"
+                    className="min-h-28 font-mono"
                   />
-                </div>
-              )}
-
-              <Button 
-                onClick={handleSubmitAnswer}
-                disabled={isSubmitting || !selectedAnswer.trim()}
-                className="w-full"
-                size="lg"
-              >
-                {isSubmitting ? "Submitting..." : "Submit Answer"}
-              </Button>
-            </div>
-          )}
-
-          {/* Results */}
-          {isCompleted && submitResult && (
-            <div className="space-y-4">
-              <div className={`flex items-center gap-3 p-4 rounded-lg ${
-                submitResult.correct 
-                  ? 'bg-green-50 border border-green-200' 
-                  : 'bg-red-50 border border-red-200'
-              }`}>
-                {submitResult.correct ? (
-                  <CheckCircle className="h-6 w-6 text-green-600" />
-                ) : (
-                  <XCircle className="h-6 w-6 text-red-600" />
                 )}
-                <div className="flex-1">
-                  <div className={`font-medium ${
-                    submitResult.correct ? 'text-green-900' : 'text-red-900'
-                  }`}>
-                    {submitResult.correct ? 'Correct!' : 'Incorrect'}
-                  </div>
-                  <div className={`text-sm ${
-                    submitResult.correct ? 'text-green-700' : 'text-red-700'
-                  }`}>
-                    {submitResult.message}
-                  </div>
-                </div>
-                {submitResult.correct && (
-                  <div className="flex items-center gap-2 text-sm font-medium text-green-700">
-                    <Coins className="h-4 w-4" />
-                    +{submitResult.coinsEarned || 0} coins
-                  </div>
-                )}
-              </div>
-
-              {problem.correctAnswer && (
-                <div className="p-4 rounded-lg border bg-blue-50">
-                  <div className="font-medium text-blue-900 mb-2">Correct Answer:</div>
-                  <div className="text-blue-800">{problem.correctAnswer}</div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Explanation */}
-          {showExplanation && problem.explanation && (
-            <div className="p-4 rounded-lg border bg-gray-50">
-              <div className="font-medium text-gray-900 mb-2">Explanation:</div>
-              <div className="text-gray-700 leading-relaxed">{problem.explanation}</div>
-            </div>
-          )}
-
-          {/* Navigation */}
-          {isCompleted && (
-            <div className="flex gap-3 pt-4">
-              <Link href="/problems" className="flex-1">
-                <Button variant="outline" className="w-full">
-                  Back to Problems
+                <Button
+                  onClick={handleSubmitAnswer}
+                  disabled={isSubmitting || !selectedAnswer.trim()}
+                  className="w-full sm:w-auto"
+                  size="lg"
+                >
+                  {isSubmitting ? "Submitting…" : "Submit answer"}
                 </Button>
-              </Link>
-              <Button 
-                onClick={() => router.push(`/problems/${problemId + 1}`)}
-                className="flex-1"
-              >
-                Next Problem
-              </Button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {submitResult ? (
+                  <div
+                    className={cn(
+                      "flex items-center gap-4 rounded-xl border p-5",
+                      submitResult.correct ? "border-success/30 bg-success/10" : "border-destructive/30 bg-destructive/10",
+                    )}
+                  >
+                    {submitResult.correct ? (
+                      <CheckCircle className="h-8 w-8 shrink-0 text-success" />
+                    ) : (
+                      <XCircle className="h-8 w-8 shrink-0 text-destructive" />
+                    )}
+                    <div className="flex-1">
+                      <div className="font-display text-lg font-semibold">
+                        {submitResult.correct ? "Correct!" : "Not quite"}
+                      </div>
+                      <div className="text-sm text-muted-foreground">{submitResult.message}</div>
+                    </div>
+                    {submitResult.correct && (
+                      <div className="flex items-center gap-1.5 text-sm font-medium text-warning">
+                        <Coins className="h-4 w-4" />+{submitResult.coinsEarned || 0}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 rounded-xl border border-warning/30 bg-warning/10 p-5">
+                    <Clock className="h-6 w-6 text-warning" />
+                    <div className="font-medium">Time&apos;s up for this one.</div>
+                  </div>
+                )}
+
+                {problem.correctAnswer && (
+                  <div className="rounded-xl border bg-muted/40 p-5">
+                    <div className="text-xs uppercase tracking-wider text-muted-foreground">Correct answer</div>
+                    <div className="mt-1 font-mono text-lg">{problem.correctAnswer}</div>
+                  </div>
+                )}
+
+                {showExplanation && problem.explanation && (
+                  <div className="rounded-xl border bg-muted/40 p-5">
+                    <div className="text-xs uppercase tracking-wider text-muted-foreground">Explanation</div>
+                    <p className="mt-2 leading-relaxed">{problem.explanation}</p>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-3 pt-2 sm:flex-row">
+                  <Button asChild variant="outline" className="flex-1">
+                    <Link href="/problems">Back to problems</Link>
+                  </Button>
+                  <Button onClick={() => router.push(`/problems/${problemId + 1}`)} className="flex-1">
+                    Next problem <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Sidebar */}
+        <aside className="space-y-4 lg:sticky lg:top-24">
+          {timeRemaining !== null && !isCompleted && (
+            <div
+              className={cn(
+                "rounded-2xl border p-5",
+                lowTime ? "border-destructive/40 bg-destructive/10" : "bg-card",
+              )}
+            >
+              <div className="flex items-center justify-between text-sm text-muted-foreground">
+                <span className="flex items-center gap-2">
+                  <Clock className="h-4 w-4" /> Time remaining
+                </span>
+              </div>
+              <div className={cn("mt-2 font-mono text-4xl font-semibold tabular", lowTime && "text-destructive")}>
+                {formatTime(timeRemaining)}
+              </div>
+              {totalSeconds > 0 && <Progress value={(timeRemaining / totalSeconds) * 100} className="mt-4 h-1.5" />}
             </div>
           )}
-        </CardContent>
-      </Card>
+
+          <div className="rounded-2xl border bg-card p-5">
+            <h3 className="text-sm font-medium">Rewards</h3>
+            <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <dt className="text-muted-foreground">Points</dt>
+                <dd className="mt-0.5 flex items-center gap-1.5 font-display text-xl font-semibold tabular">
+                  <Trophy className="h-4 w-4 text-warning" /> {problem.pointValue}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">XP</dt>
+                <dd className="mt-0.5 flex items-center gap-1.5 font-display text-xl font-semibold tabular">
+                  <Zap className="h-4 w-4 text-primary" /> {problem.xpValue ?? "—"}
+                </dd>
+              </div>
+              {problem.estimatedTime ? (
+                <div>
+                  <dt className="text-muted-foreground">Est. time</dt>
+                  <dd className="mt-0.5 font-display text-xl font-semibold tabular">{problem.estimatedTime} min</dd>
+                </div>
+              ) : null}
+              {problem.timeLimit ? (
+                <div>
+                  <dt className="text-muted-foreground">Time limit</dt>
+                  <dd className="mt-0.5 font-display text-xl font-semibold tabular">{problem.timeLimit} min</dd>
+                </div>
+              ) : null}
+            </dl>
+          </div>
+
+          {(problem.concepts?.length || problem.tags?.length) ? (
+            <div className="rounded-2xl border bg-card p-5">
+              <h3 className="text-sm font-medium">Concepts</h3>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {[...(problem.concepts ?? []), ...(problem.tags ?? [])].map((c) => (
+                  <Badge key={c} variant="secondary" className="font-normal">
+                    {c}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </aside>
+      </div>
     </div>
   )
 }
-

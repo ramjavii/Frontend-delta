@@ -1,230 +1,99 @@
 "use client"
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
-import type { ExamStats } from "@/lib/types"
-import { 
-  Trophy, 
-  Target, 
-  TrendingUp, 
-  BookOpen, 
-  Users,
-  CheckCircle2,
-  AlertTriangle
-} from "lucide-react"
+import type { PDFDocumentStats } from "@/lib/types"
+import { Download, Eye, Star } from "lucide-react"
 
-interface ExamStatsComponentProps {
-  stats: ExamStats
-}
-
-export function ExamStatsComponent({ stats }: ExamStatsComponentProps) {
-  const getDifficultyIcon = (difficulty: string) => {
-    switch (difficulty) {
-      case "easy": return <CheckCircle2 className="h-4 w-4 text-green-600" />
-      case "medium": return <Target className="h-4 w-4 text-yellow-600" />
-      case "hard": return <AlertTriangle className="h-4 w-4 text-red-600" />
-      default: return <BookOpen className="h-4 w-4" />
-    }
-  }
-
-  const getAccuracyColor = (accuracy: number) => {
-    if (accuracy >= 90) return "text-green-600"
-    if (accuracy >= 80) return "text-blue-600"
-    if (accuracy >= 70) return "text-yellow-600"
-    return "text-red-600"
-  }
+export function ExamStatsComponent({ stats }: { stats: PDFDocumentStats }) {
+  const categories = stats.categoryBreakdown ?? []
+  const subjects = stats.subjectBreakdown ?? []
+  const top = stats.topDocuments ?? []
+  const maxCategory = Math.max(1, ...categories.map((c) => c.documentsCount))
 
   return (
-    <div className="space-y-6">
-      {/* Overview Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Exams</CardTitle>
-            <BookOpen className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.totalExams}</div>
-            <p className="text-xs text-muted-foreground">
-              Available for practice
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Attempts</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.totalAttempts}</div>
-            <p className="text-xs text-muted-foreground">
-              Exams taken by you
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Average Score</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.averageScore.toFixed(1)}%</div>
-            <p className="text-xs text-muted-foreground">
-              Across all attempts
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Best Score</CardTitle>
-            <Trophy className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.bestScore}%</div>
-            <p className="text-xs text-muted-foreground">
-              Personal best
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Subject Breakdown */}
+    <div className="grid gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle>Performance by Subject</CardTitle>
-          <CardDescription>
-            Your performance across different subjects
-          </CardDescription>
+          <CardTitle className="text-base">By category</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {stats.subjectBreakdown.map((subject) => (
-              <div key={subject.subject} className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="font-medium">{subject.subject}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {subject.examsCount} exams • {subject.totalAttempts} attempts
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-medium">{subject.averageScore.toFixed(1)}%</p>
-                  </div>
-                </div>
-                <Progress value={subject.averageScore} className="h-2" />
+        <CardContent className="space-y-4">
+          {categories.length === 0 && <p className="text-sm text-muted-foreground">No data yet.</p>}
+          {categories.map((c) => (
+            <div key={c.category}>
+              <div className="mb-1.5 flex items-center justify-between text-sm">
+                <span className="capitalize">{c.category.replace("-", " ")}</span>
+                <span className="text-muted-foreground tabular">{c.documentsCount} docs</span>
               </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Difficulty Breakdown */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Performance by Difficulty</CardTitle>
-          <CardDescription>
-            How you perform on different difficulty levels
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {stats.difficultyBreakdown.map((difficulty) => (
-              <div key={difficulty.difficulty} className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-2">
-                    {getDifficultyIcon(difficulty.difficulty)}
-                    <div>
-                      <p className="font-medium capitalize">{difficulty.difficulty}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {difficulty.examsCount} exams
-                      </p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-medium">{difficulty.averageScore.toFixed(1)}%</p>
-                  </div>
-                </div>
-                <Progress value={difficulty.averageScore} className="h-2" />
+              <Progress value={(c.documentsCount / maxCategory) * 100} className="h-1.5" />
+              <div className="mt-1 flex gap-4 text-xs text-muted-foreground tabular">
+                <span className="flex items-center gap-1">
+                  <Eye className="h-3 w-3" /> {c.totalViews}
+                </span>
+                <span className="flex items-center gap-1">
+                  <Download className="h-3 w-3" /> {c.totalDownloads}
+                </span>
               </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Topic Performance */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Topic Performance</CardTitle>
-          <CardDescription>
-            Your accuracy across different topics
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {stats.topicPerformance.map((topic) => (
-              <div key={topic.topic} className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <p className="font-medium">{topic.topic}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {topic.correctAnswers}/{topic.totalQuestions} correct
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className={`font-medium ${getAccuracyColor(topic.accuracy)}`}>
-                      {topic.accuracy.toFixed(1)}%
-                    </p>
-                  </div>
-                </div>
-                <Progress value={topic.accuracy} className="h-2" />
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Recent Attempts */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Attempts</CardTitle>
-          <CardDescription>
-            Your most recent exam attempts
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {stats.recentAttempts.length === 0 ? (
-            <p className="text-muted-foreground text-center py-4">
-              No recent attempts found
-            </p>
-          ) : (
-            <div className="space-y-4">
-              {stats.recentAttempts.map((attempt) => (
-                <div key={attempt.id} className="flex justify-between items-center p-3 border rounded-lg">
-                  <div>
-                    <p className="font-medium">Exam #{attempt.examId}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {new Date(attempt.startTime).toLocaleDateString()} • 
-                      {attempt.duration} minutes
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <div className="flex items-center gap-2">
-                      <Badge variant={attempt.isPassing ? "default" : "destructive"}>
-                        {attempt.score}%
-                      </Badge>
-                      {attempt.isPassing && <Trophy className="h-4 w-4 text-yellow-500" />}
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      {attempt.correctAnswers}/{attempt.totalQuestions} correct
-                    </p>
-                  </div>
-                </div>
-              ))}
             </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">By subject</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {subjects.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No data yet.</p>
+          ) : (
+            <ul className="divide-y">
+              {subjects.map((s) => (
+                <li key={s.subject} className="flex items-center justify-between py-3 text-sm">
+                  <span className="font-medium">{s.subject}</span>
+                  <span className="flex items-center gap-4 text-muted-foreground tabular">
+                    <span>{s.documentsCount} docs</span>
+                    <span className="flex items-center gap-1">
+                      <Eye className="h-3.5 w-3.5" /> {s.totalViews}
+                    </span>
+                    <span className="flex items-center gap-1 text-warning">
+                      <Star className="h-3.5 w-3.5 fill-current" /> {s.averageRating.toFixed(1)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle className="text-base">Most popular</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {top.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No data yet.</p>
+          ) : (
+            <ol className="divide-y">
+              {top.map((d, i) => (
+                <li key={d.id} className="flex items-center gap-4 py-3 text-sm">
+                  <span className="w-6 font-display text-lg font-semibold text-muted-foreground tabular">{i + 1}</span>
+                  <span className="flex-1 truncate font-medium">{d.title}</span>
+                  <span className="hidden items-center gap-4 text-muted-foreground tabular sm:flex">
+                    <span className="flex items-center gap-1">
+                      <Eye className="h-3.5 w-3.5" /> {d.views}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Download className="h-3.5 w-3.5" /> {d.downloads}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1 text-warning tabular">
+                    <Star className="h-3.5 w-3.5 fill-current" /> {d.rating.toFixed(1)}
+                  </span>
+                </li>
+              ))}
+            </ol>
           )}
         </CardContent>
       </Card>

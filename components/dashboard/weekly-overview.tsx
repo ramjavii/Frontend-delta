@@ -23,16 +23,16 @@ export function WeeklyOverview({ weeklyProgress }: WeeklyOverviewProps) {
       label: "Problems Solved",
       current: weeklyProgress.problemsSolved,
       target: weeklyProgress.targetProblems,
-      color: "text-blue-600",
-      bgColor: "bg-blue-50"
+      color: "text-blue-400",
+      bgColor: "bg-blue-500/10"
     },
     {
       icon: Clock,
       label: "Study Hours",
       current: weeklyProgress.studyHours,
       target: weeklyProgress.targetHours,
-      color: "text-green-600",
-      bgColor: "bg-green-50",
+      color: "text-green-400",
+      bgColor: "bg-green-500/10",
       suffix: "h"
     },
     {
@@ -40,8 +40,8 @@ export function WeeklyOverview({ weeklyProgress }: WeeklyOverviewProps) {
       label: "Concepts Mastered",
       current: weeklyProgress.conceptsMastered,
       target: weeklyProgress.targetConcepts,
-      color: "text-purple-600",
-      bgColor: "bg-purple-50"
+      color: "text-purple-400",
+      bgColor: "bg-purple-500/10"
     }
   ]
 
@@ -59,7 +59,7 @@ export function WeeklyOverview({ weeklyProgress }: WeeklyOverviewProps) {
             <CardDescription>Your progress this week</CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-green-600" />
+            <TrendingUp className="w-4 h-4 text-green-400" />
             <Badge variant="secondary">
               {Math.round(overallProgress)}% Complete
             </Badge>
@@ -93,8 +93,8 @@ export function WeeklyOverview({ weeklyProgress }: WeeklyOverviewProps) {
         })}
         
         {overallProgress >= 100 && (
-          <div className="mt-4 p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
-            <div className="flex items-center gap-2 text-green-700 dark:text-green-300">
+          <div className="mt-4 p-3 bg-green-500/10 rounded-lg border border-green-500/30">
+            <div className="flex items-center gap-2 text-green-300">
               <Target className="w-4 h-4" />
               <span className="font-medium">Weekly goals completed! 🎉</span>
             </div>

@@ -8,7 +8,10 @@ import { MobileEventForm } from "@/components/calendar/mobile-event-form"
 import { MinimalistCalendarFilters } from "@/components/calendar/minimalist-calendar-filters"
 import { calendarAPI } from "@/lib/realApi"
 import type { CalendarEvent } from "@/lib/types"
-import { Plus, CalendarIcon } from "lucide-react"
+import { Plus } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import { PageHeader } from "@/components/page-header"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useToast } from "@/components/ui/use-toast"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -24,6 +27,7 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(true)
   const [selectedEventTypes, setSelectedEventTypes] = useState<string[]>([])
   const [selectedPriorities, setSelectedPriorities] = useState<string[]>([])
+  const [defaultDate, setDefaultDate] = useState<Date | undefined>()
 
   // Hooks
   const isMobile = useIsMobile()
@@ -41,7 +45,7 @@ export default function CalendarPage() {
 
       // Load all events without filters - let frontend handle filtering
       const fetchedEvents = await calendarAPI.getEvents(now.toISOString(), threeMonthsLater.toISOString())
-      setEvents(fetchedEvents)
+      setEvents(Array.isArray(fetchedEvents) ? (fetchedEvents as CalendarEvent[]) : [])
     } catch (error) {
       console.error("Failed to load events:", error)
       toast({
@@ -85,6 +89,7 @@ export default function CalendarPage() {
   // Event handlers
   const handleCreateEvent = () => {
     setEditingEvent(null)
+    setDefaultDate(undefined)
     setShowEventForm(true)
   }
 
@@ -198,55 +203,31 @@ export default function CalendarPage() {
   }
 
   const handleDateClick = (date: Date) => {
-    if (!isTeacher) {
-      toast({
-        title: "Access Denied",
-        description: "Only teachers can create events",
-        variant: "destructive",
-      })
-      return
-    }
-    // Create a new event on the selected date
-    const startTime = new Date(date)
-    startTime.setHours(9, 0, 0, 0) // Default to 9 AM
-
-    const endTime = new Date(startTime)
-    endTime.setHours(10, 0, 0, 0) // Default 1 hour duration
-
+    // Students just browse; teachers get a pre-filled "new event" form for that day.
+    if (!isTeacher) return
     setEditingEvent(null)
+    setDefaultDate(date)
     setShowEventForm(true)
-
-    // Pre-populate the form with the selected date
-    handleSaveEvent({
-      startTime: startTime.toISOString(),
-      endTime: endTime.toISOString(),
-      title: "",
-    })
   }
 
   return (
-    <div className="container mx-auto py-6 space-y-6 animate-fadeInUp">
-      {/* Header with improved layout */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
-        <div className="flex items-center gap-3">
-          <CalendarIcon className="h-8 w-8 text-[var(--accent-white)]" />
-          <div>
-            <h1 className="text-3xl font-bold">Calendar</h1>
-            <p className="text-gray-400">Manage your schedule, assignments, and important dates</p>
-          </div>
-        </div>
-        {isTeacher ? (
-          <button className="button-primary flex items-center" onClick={handleCreateEvent}>
-            <Plus className="h-4 w-4 mr-2" />
-            New Event
-          </button>
-        ) : (
-          <div className="text-sm text-gray-400">Only teachers can create events</div>
-        )}
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Calendar"
+        description="Lectures, assignments, exams and study sessions at a glance."
+        actions={
+          isTeacher ? (
+            <Button onClick={handleCreateEvent}>
+              <Plus className="mr-2 h-4 w-4" />
+              New event
+            </Button>
+          ) : (
+            <span className="rounded-full border px-3 py-1 text-xs text-muted-foreground">View only · teachers manage events</span>
+          )
+        }
+      />
 
-      {/* Filters with custom styling */}
-      <div className="card p-4 mb-6">
+      <div className="rounded-2xl border bg-card p-4">
         <MinimalistCalendarFilters
           selectedEventTypes={selectedEventTypes}
           selectedPriorities={selectedPriorities}
@@ -257,14 +238,13 @@ export default function CalendarPage() {
         />
       </div>
 
-      {/* Calendar View with loading state */}
-      <div className="card p-0 overflow-hidden">
+      <div className="overflow-hidden rounded-2xl border bg-card">
         {loading ? (
-          <div className="p-6 space-y-4">
-            <div className="h-8 w-full bg-[#151515] rounded-md animate-pulse"></div>
+          <div className="space-y-4 p-6">
+            <Skeleton className="h-8 w-48" />
             <div className="grid grid-cols-7 gap-2">
               {Array.from({ length: 35 }).map((_, i) => (
-                <div key={i} className="h-24 w-full bg-[#151515] rounded-md animate-pulse"></div>
+                <Skeleton key={i} className="h-24 w-full" />
               ))}
             </div>
           </div>
@@ -275,9 +255,9 @@ export default function CalendarPage() {
 
       {/* Event Details Dialog */}
       <Dialog open={!!selectedEvent} onOpenChange={(open) => !open && setSelectedEvent(null)}>
-        <DialogContent className="bg-[#111] border-[#222] rounded-[1.25rem] max-w-2xl">
+        <DialogContent className="bg-card border-border rounded-2xl max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="text-xl">Event Details</DialogTitle>
+            <DialogTitle className="sr-only">Event details</DialogTitle>
           </DialogHeader>
           {selectedEvent && (
             <EventDetails
@@ -302,7 +282,7 @@ export default function CalendarPage() {
         }}
       >
         <DialogContent
-          className={cn("bg-[#111] border-[#222] rounded-[1.25rem] max-w-2xl", isMobile && "h-[90vh] p-0 max-w-[95vw]")}
+          className={cn("bg-card border-border rounded-2xl max-w-2xl", isMobile && "h-[90vh] p-0 max-w-[95vw]")}
         >
           <DialogHeader className={cn(isMobile && "hidden")}>
             <DialogTitle className="text-xl">{editingEvent ? "Edit Event" : "Create New Event"}</DialogTitle>
@@ -310,6 +290,7 @@ export default function CalendarPage() {
           {isMobile ? (
             <MobileEventForm
               event={editingEvent || undefined}
+              defaultDate={defaultDate}
               onSave={handleSaveEvent}
               onCancel={() => {
                 setShowEventForm(false)
@@ -320,6 +301,7 @@ export default function CalendarPage() {
           ) : (
             <EventForm
               event={editingEvent || undefined}
+              defaultDate={defaultDate}
               onSave={handleSaveEvent}
               onCancel={() => {
                 setShowEventForm(false)

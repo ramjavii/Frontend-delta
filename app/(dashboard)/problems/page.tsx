@@ -1,16 +1,15 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useEffect, useMemo, useState } from "react"
+import Link from "next/link"
 import { problemsAPI } from "@/lib/realApi"
+import { useAuth } from "@/contexts/auth-context"
 import type { Problem } from "@/lib/types"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Label } from "@/components/ui/label"
-import Link from "next/link"
-import { Search } from "lucide-react"
-import { CreateProblemForm } from "@/components/problems/create-problem-form"
 import {
   Dialog,
   DialogContent,
@@ -19,192 +18,213 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Plus } from "lucide-react"
+import { CreateProblemForm } from "@/components/problems/create-problem-form"
+import { EmptyState, PageHeader } from "@/components/page-header"
+import { difficultyTone } from "@/lib/tones"
+import { cn } from "@/lib/utils"
+import { BookOpen, ChevronRight, Clock, Plus, Search, X } from "lucide-react"
+
+const difficulties = ["all", "easy", "medium", "hard", "expert"] as const
 
 export default function ProblemsPage() {
   const [problems, setProblems] = useState<Problem[]>([])
-  const [filteredProblems, setFilteredProblems] = useState<Problem[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
-  const [difficultyFilter, setDifficultyFilter] = useState("")
-  const [topicFilter, setTopicFilter] = useState("")
-  const [topics, setTopics] = useState<string[]>([])
+  const [difficulty, setDifficulty] = useState<(typeof difficulties)[number]>("all")
+  const [topic, setTopic] = useState("all")
+  const [createOpen, setCreateOpen] = useState(false)
+  const { user } = useAuth()
+  // Problem creation is restricted to teachers by the API
+  const canCreate = user?.role === "teacher" || user?.role === "admin"
+
+  const fetchProblems = async () => {
+    setIsLoading(true)
+    setLoadFailed(false)
+    try {
+      const data = await problemsAPI.getProblems()
+      setProblems(Array.isArray(data) ? data : [])
+    } catch (error) {
+      console.error("Failed to fetch problems:", error)
+      setLoadFailed(true)
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   useEffect(() => {
-    const fetchProblems = async () => {
-      setIsLoading(true)
-      try {
-        const data = await problemsAPI.getProblems()
-        setProblems(data)
-        setFilteredProblems(data)
-
-        // Extract unique topics
-        const uniqueTopics = Array.from(new Set(data.map((problem) => problem.topic)))
-        setTopics(uniqueTopics)
-      } catch (error) {
-        console.error("Failed to fetch problems:", error)
-      } finally {
-        setIsLoading(false)
-      }
-    }
-
     fetchProblems()
   }, [])
 
-  useEffect(() => {
-    // Filter problems based on search term, difficulty, and topic
-    let filtered = problems
+  const topics = useMemo(() => Array.from(new Set(problems.map((p) => p.topic))).sort(), [problems])
 
-    if (searchTerm) {
-      filtered = filtered.filter(
-        (problem) =>
-          problem.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          problem.description.toLowerCase().includes(searchTerm.toLowerCase()),
-      )
-    }
+  const filtered = useMemo(() => {
+    const q = searchTerm.toLowerCase()
+    return problems.filter(
+      (p) =>
+        (!q || p.title.toLowerCase().includes(q) || p.description?.toLowerCase().includes(q)) &&
+        (difficulty === "all" || p.difficulty === difficulty) &&
+        (topic === "all" || p.topic === topic),
+    )
+  }, [problems, searchTerm, difficulty, topic])
 
-    if (difficultyFilter && difficultyFilter !== "all") {
-      filtered = filtered.filter((problem) => problem.difficulty === difficultyFilter)
-    }
-
-    if (topicFilter && topicFilter !== "all") {
-      filtered = filtered.filter((problem) => problem.topic === topicFilter)
-    }
-
-    setFilteredProblems(filtered)
-  }, [searchTerm, difficultyFilter, topicFilter, problems])
-
-  const handleReset = () => {
-    setSearchTerm("")
-    setDifficultyFilter("")
-    setTopicFilter("")
-  }
+  const hasFilters = searchTerm || difficulty !== "all" || topic !== "all"
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold tracking-tight">Problems</h1>
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Crear Problema
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Crear Nuevo Problema</DialogTitle>
-              <DialogDescription>Completa el formulario para agregar un nuevo problema matemático</DialogDescription>
-            </DialogHeader>
-            <CreateProblemForm
-              onSuccess={() => {
-                // Refresh the problems list
-                window.location.reload()
-              }}
-            />
-          </DialogContent>
-        </Dialog>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Filter Problems</CardTitle>
-          <CardDescription>Find problems by title, difficulty, or topic</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-4">
-            <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="search">Search</Label>
-              <div className="relative">
-                <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="search"
-                  placeholder="Search by title or description"
-                  className="pl-8"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+    <div className="space-y-8">
+      <PageHeader
+        title="Problems"
+        description="Sharpen your skills one problem at a time. Earn XP and coins for every problem you solve."
+        actions={
+          canCreate && (
+            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+              <DialogTrigger asChild>
+                <Button>
+                  <Plus className="mr-2 h-4 w-4" />
+                  New problem
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Create a problem</DialogTitle>
+                  <DialogDescription>Fill in the form to add a new math problem to the bank.</DialogDescription>
+                </DialogHeader>
+                <CreateProblemForm
+                  onSuccess={() => {
+                    setCreateOpen(false)
+                    fetchProblems()
+                  }}
                 />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="difficulty">Difficulty</Label>
-              <Select value={difficultyFilter} onValueChange={setDifficultyFilter}>
-                <SelectTrigger id="difficulty">
-                  <SelectValue placeholder="All" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All</SelectItem>
-                  <SelectItem value="easy">Easy</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="hard">Hard</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="topic">Topic</Label>
-              <Select value={topicFilter} onValueChange={setTopicFilter}>
-                <SelectTrigger id="topic">
-                  <SelectValue placeholder="All" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All</SelectItem>
-                  {topics.map((topic) => (
-                    <SelectItem key={topic} value={topic}>
-                      {topic}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-end">
-              <Button variant="outline" onClick={handleReset} className="w-full">
-                Reset
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+              </DialogContent>
+            </Dialog>
+          )
+        }
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Problems List</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <div className="rounded-2xl border bg-card">
+        <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search problems…"
+              className="pl-9"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border bg-background p-1">
+              {difficulties.map((d) => (
+                <button
+                  key={d}
+                  onClick={() => setDifficulty(d)}
+                  className={cn(
+                    "rounded-md px-3 py-1 text-sm capitalize transition-colors",
+                    difficulty === d ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
+            <Select value={topic} onValueChange={setTopic}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Topic" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All topics</SelectItem>
+                {topics.map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {hasFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchTerm("")
+                  setDifficulty("all")
+                  setTopic("all")
+                }}
+              >
+                <X className="mr-1 h-4 w-4" /> Clear
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="px-4 py-2 text-xs text-muted-foreground tabular">
+          {isLoading ? "Loading…" : `${filtered.length} of ${problems.length} problems`}
+        </div>
+
+        <div className="px-2 pb-2">
           {isLoading ? (
-            <div className="space-y-4">
-              {[...Array(5)].map((_, i) => (
-                <div key={i} className="h-20 animate-pulse rounded-md bg-muted"></div>
+            <div className="space-y-2 p-2">
+              {[...Array(6)].map((_, i) => (
+                <Skeleton key={i} className="h-16" />
               ))}
             </div>
-          ) : filteredProblems.length > 0 ? (
-            <div className="space-y-3">
-              {filteredProblems.map((problem) => (
-                <Link key={problem.id} href={`/problems/${problem.id}`}>
-                  <div className="flex items-center justify-between rounded-lg border bg-card p-4 transition-colors hover:bg-accent">
-                    <div>
-                      <h3 className="font-medium">{problem.title}</h3>
-                      <p className="text-sm text-muted-foreground">{problem.topic}</p>
+          ) : filtered.length > 0 ? (
+            <ul className="divide-y">
+              {filtered.map((problem) => (
+                <li key={problem.id}>
+                  <Link
+                    href={`/problems/${problem.id}`}
+                    className="group flex items-center gap-4 rounded-lg px-3 py-3.5 transition-colors hover:bg-muted/50"
+                  >
+                    <span className="hidden w-10 font-mono text-xs text-muted-foreground sm:block">#{problem.id}</span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="truncate font-medium transition-colors group-hover:text-primary">
+                        {problem.title}
+                      </h3>
+                      <p className="mt-0.5 flex items-center gap-2 text-sm text-muted-foreground">
+                        <span>{problem.topic}</span>
+                        {problem.estimatedTime ? (
+                          <span className="hidden items-center gap-1 sm:flex">
+                            · <Clock className="h-3 w-3" /> {problem.estimatedTime} min
+                          </span>
+                        ) : null}
+                      </p>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <span className={`capitalize badge badge-${problem.difficulty}`}>{problem.difficulty}</span>
-                      <span className="rounded-full bg-secondary px-2 py-1 text-xs">{problem.pointValue} pts</span>
-                    </div>
-                  </div>
-                </Link>
+                    <Badge variant="outline" className={cn("capitalize", difficultyTone(problem.difficulty))}>
+                      {problem.difficulty}
+                    </Badge>
+                    <span className="w-16 text-right font-mono text-sm text-muted-foreground">
+                      {problem.pointValue} pts
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                </li>
               ))}
-            </div>
+            </ul>
           ) : (
-            <div className="rounded-lg border bg-muted p-8 text-center">
-              <h3 className="mt-4 text-lg font-medium">No problems found</h3>
-              <p className="text-muted-foreground">
-                {searchTerm
-                  ? "No problems match your search. Try other terms."
-                  : "No problems available for this topic at the moment."}
-              </p>
-            </div>
+            <EmptyState
+              icon={BookOpen}
+              title={loadFailed ? "Couldn't load problems" : hasFilters ? "No matching problems" : "No problems yet"}
+              description={
+                loadFailed
+                  ? "The server didn't respond. Check your connection and try again."
+                  : hasFilters
+                    ? "Try a different search or clear the filters."
+                    : canCreate
+                      ? "Create the first problem to get things started."
+                      : "Your teachers haven't published any problems yet."
+              }
+              action={
+                loadFailed ? (
+                  <Button variant="outline" onClick={fetchProblems}>
+                    Try again
+                  </Button>
+                ) : undefined
+              }
+              className="m-2 border-0"
+            />
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   )
 }

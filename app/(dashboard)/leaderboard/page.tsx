@@ -1,246 +1,215 @@
 "use client"
 
-import React, { useState, useEffect, useCallback } from "react"
-import { leaderboardAPI } from "@/lib/realApi"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import type { LeaderboardEntry, LeaderboardResponse } from "@/lib/types"
+import { leaderboardAPI } from "@/lib/realApi"
 import { useToast } from "@/components/ui/use-toast"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
-import LeaderboardRankCard from "@/components/leaderboard/leaderboard-rank-card"
-import LeaderboardStatsComponent from "@/components/leaderboard/leaderboard-stats"
-import LeaderboardFilters from "@/components/leaderboard/leaderboard-filters"
-import { Trophy, Medal, Award, TrendingUp, Users, Crown } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { EmptyState, PageHeader, StatCard } from "@/components/page-header"
+import { LeaderboardRow, pointsFor, type Period } from "@/components/leaderboard/leaderboard-row"
+import { initials } from "@/components/user-nav"
+import { cn } from "@/lib/utils"
+import { Crown, RefreshCw, Search, TrendingUp, Trophy, Users } from "lucide-react"
+
+const periods: { value: Period; label: string }[] = [
+  { value: "weekly", label: "This week" },
+  { value: "monthly", label: "This month" },
+  { value: "all-time", label: "All time" },
+]
+
+const podiumStyle: Record<number, { ring: string; height: string; label: string }> = {
+  1: { ring: "ring-amber-400/60", height: "sm:h-44", label: "text-amber-300" },
+  2: { ring: "ring-zinc-300/40", height: "sm:h-36", label: "text-zinc-200" },
+  3: { ring: "ring-orange-500/50", height: "sm:h-28", label: "text-orange-300" },
+}
+
+function Podium({ top, period }: { top: LeaderboardEntry[]; period: Period }) {
+  // Visual order: 2nd, 1st, 3rd
+  const order = [top[1], top[0], top[2]].filter(Boolean)
+  return (
+    <div className="grid grid-cols-3 items-end gap-3 sm:gap-6">
+      {order.map((entry) => {
+        const s = podiumStyle[entry.rank] ?? podiumStyle[3]
+        return (
+          <div key={entry.id} className="flex flex-col items-center text-center">
+            <div className="relative">
+              {entry.rank === 1 && <Crown className="absolute -top-6 left-1/2 h-5 w-5 -translate-x-1/2 text-amber-300" />}
+              <Avatar className={cn("h-14 w-14 ring-2 sm:h-16 sm:w-16", s.ring)}>
+                <AvatarFallback className="bg-secondary font-display font-semibold">{initials(entry.username)}</AvatarFallback>
+              </Avatar>
+            </div>
+            <div className="mt-3 max-w-full truncate text-sm font-medium">{entry.username}</div>
+            <div className="text-xs text-muted-foreground tabular">{pointsFor(entry, period).toLocaleString()} pts</div>
+            <div
+              className={cn(
+                "mt-3 flex h-16 w-full items-start justify-center rounded-t-xl border border-b-0 bg-gradient-to-b from-muted to-transparent pt-3",
+                s.height,
+              )}
+            >
+              <span className={cn("font-display text-3xl font-bold", s.label)}>{entry.rank}</span>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 export default function LeaderboardPage() {
-  const [leaderboardData, setLeaderboardData] = useState<LeaderboardResponse | null>(null)
-  const [filteredLeaderboard, setFilteredLeaderboard] = useState<LeaderboardEntry[]>([])
+  const [data, setData] = useState<LeaderboardResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
-  const [timeframe, setTimeframe] = useState<'weekly' | 'monthly' | 'all'>('all')
+  const [period, setPeriod] = useState<Period>("all-time")
   const [limit, setLimit] = useState(50)
-  const [showOnlyActive, setShowOnlyActive] = useState(false)
   const { toast } = useToast()
 
   const fetchLeaderboard = useCallback(async () => {
     setIsLoading(true)
     try {
-      const data = await leaderboardAPI.getLeaderboard(limit, timeframe)
-      setLeaderboardData(data)
+      setData(await leaderboardAPI.getLeaderboard(limit, period))
     } catch (error) {
       console.error("Failed to fetch leaderboard:", error)
+      setData(null)
       toast({
         variant: "destructive",
-        title: "Error",
-        description: "Failed to load leaderboard. Please try again.",
+        title: "Couldn't load the leaderboard",
+        description: "Check your connection and try again.",
       })
     } finally {
       setIsLoading(false)
     }
-  }, [limit, timeframe, toast])
-
-  const filterLeaderboard = useCallback(() => {
-    if (!leaderboardData) return
-
-    let filtered = [...leaderboardData.users]
-
-    // Search filter
-    if (searchTerm) {
-      filtered = filtered.filter(entry =>
-        entry.username.toLowerCase().includes(searchTerm.toLowerCase())
-      )
-    }
-
-    // Active users filter (users active in last 7 days)
-    if (showOnlyActive) {
-      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
-      filtered = filtered.filter(entry =>
-        new Date(entry.lastActive) > sevenDaysAgo
-      )
-    }
-
-    setFilteredLeaderboard(filtered)
-  }, [leaderboardData, searchTerm, showOnlyActive])
+  }, [limit, period, toast])
 
   useEffect(() => {
     fetchLeaderboard()
   }, [fetchLeaderboard])
 
-  useEffect(() => {
-    filterLeaderboard()
-  }, [filterLeaderboard])
-
-  const getTimeframeTitle = () => {
-    switch (timeframe) {
-      case 'weekly':
-        return 'This Week'
-      case 'monthly':
-        return 'This Month'
-      default:
-        return 'All Time'
-    }
-  }
-
-  const getTimeframeIcon = () => {
-    switch (timeframe) {
-      case 'weekly':
-        return <TrendingUp className="h-5 w-5" />
-      case 'monthly':
-        return <Medal className="h-5 w-5" />
-      default:
-        return <Trophy className="h-5 w-5" />
-    }
-  }
-
-  const currentUser = leaderboardData?.users.find(entry => entry.isCurrentUser)
+  const users = useMemo(() => data?.users ?? [], [data])
+  const filtered = useMemo(
+    () => (searchTerm ? users.filter((u) => u.username.toLowerCase().includes(searchTerm.toLowerCase())) : users),
+    [users, searchTerm],
+  )
+  const currentUser = users.find((u) => u.isCurrentUser)
+  const showPodium = !searchTerm && filtered.length >= 3
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight flex items-center space-x-3">
-            {getTimeframeIcon()}
-            <span>Leaderboard - {getTimeframeTitle()}</span>
-          </h1>
-          <p className="text-muted-foreground">
-            See how you rank among your peers and discover top performers
-          </p>
-        </div>
-        <Badge variant="secondary" className="flex items-center space-x-1">
-          <Users className="h-3 w-3" />
-          <span>{leaderboardData?.stats.totalUsers.toLocaleString()} learners</span>
-        </Badge>
-      </div>
-
-      {/* Stats Overview */}
-      {leaderboardData?.stats && (
-        <LeaderboardStatsComponent 
-          stats={leaderboardData.stats} 
-          currentUserRank={leaderboardData.currentUserRank}
-        />
-      )}
-
-      {/* Current User Highlight (if not in visible range) */}
-      {currentUser && currentUser.rank > limit && (
-        <Card className="border-blue-500/50 bg-blue-500/5">
-          <CardHeader>
-            <CardTitle className="flex items-center space-x-2">
-              <Crown className="h-5 w-5 text-blue-500" />
-              <span>Your Current Position</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <LeaderboardRankCard entry={currentUser} showDetails={true} />
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Filters */}
-      <LeaderboardFilters
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        timeframe={timeframe}
-        onTimeframeChange={setTimeframe}
-        limit={limit}
-        onLimitChange={setLimit}
-        showOnlyActive={showOnlyActive}
-        onActiveToggle={setShowOnlyActive}
+    <div className="space-y-8">
+      <PageHeader
+        title="Leaderboard"
+        description="See how you rank among your peers and discover top performers."
+        actions={
+          <div className="inline-flex rounded-lg border bg-card p-1">
+            {periods.map((p) => (
+              <button
+                key={p.value}
+                onClick={() => setPeriod(p.value)}
+                className={cn(
+                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                  period === p.value ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        }
       />
 
-      {/* Leaderboard List */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <span>Rankings</span>
-            <Badge variant="outline">
-              {filteredLeaderboard.length} of {leaderboardData?.users.length || 0} users
-            </Badge>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Learners" value={data?.stats?.totalUsers?.toLocaleString() ?? "—"} icon={Users} tone="info" />
+        <StatCard
+          label="Your rank"
+          value={data?.currentUserRank ?? currentUser?.rank ? `#${data?.currentUserRank ?? currentUser?.rank}` : "—"}
+          icon={Trophy}
+          tone="primary"
+        />
+        <StatCard
+          label="Top performer"
+          value={<span className="text-2xl">{data?.stats?.topPerformer?.username ?? "—"}</span>}
+          hint={data?.stats?.topPerformer ? `${data.stats.topPerformer.points.toLocaleString()} pts` : undefined}
+          icon={Crown}
+          tone="warning"
+        />
+        <StatCard
+          label="Average points"
+          value={data?.stats?.averagePoints != null ? Math.round(data.stats.averagePoints).toLocaleString() : "—"}
+          hint={data?.stats?.weeklyGrowth != null ? `${data.stats.weeklyGrowth > 0 ? "+" : ""}${data.stats.weeklyGrowth}% this week` : undefined}
+          icon={TrendingUp}
+          tone="success"
+        />
+      </div>
+
+      {showPodium && (
+        <section className="rounded-2xl border bg-card px-4 pt-10 sm:px-10">
+          <Podium top={filtered.slice(0, 3)} period={period} />
+        </section>
+      )}
+
+      <section className="rounded-2xl border bg-card">
+        <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search by username…"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            {[10, 25, 50, 100].map((l) => (
+              <Button
+                key={l}
+                size="sm"
+                variant={limit === l ? "secondary" : "ghost"}
+                onClick={() => setLimit(l)}
+                className="tabular"
+              >
+                Top {l}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        <div className="p-2 sm:p-3">
           {isLoading ? (
-            <div className="space-y-4">
-              {[...Array(10)].map((_, i) => (
-                <div key={i} className="space-y-3">
-                  <Skeleton className="h-20 w-full" />
-                </div>
+            <div className="space-y-2 p-1">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <Skeleton key={i} className="h-14 w-full" />
               ))}
             </div>
-          ) : filteredLeaderboard.length > 0 ? (
-            <div className="space-y-4">
-              {/* Top 3 with Special Treatment */}
-              {filteredLeaderboard.slice(0, 3).map((entry) => (
-                <LeaderboardRankCard 
-                  key={entry.id} 
-                  entry={entry} 
-                  showDetails={entry.rank <= 3}
-                />
+          ) : filtered.length > 0 ? (
+            <div className="space-y-1">
+              {filtered.map((entry) => (
+                <LeaderboardRow key={entry.id} entry={entry} period={period} />
               ))}
-              
-              {/* Rest of the leaderboard */}
-              {filteredLeaderboard.length > 3 && (
-                <>
-                  <div className="border-t pt-4">
-                    <h3 className="text-sm font-medium text-muted-foreground mb-4">
-                      Other Top Performers
-                    </h3>
-                    <div className="space-y-3">
-                      {filteredLeaderboard.slice(3).map((entry) => (
-                        <LeaderboardRankCard 
-                          key={entry.id} 
-                          entry={entry} 
-                          showDetails={false}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
             </div>
           ) : (
-            <div className="text-center py-12">
-              <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-lg font-medium">No users found</h3>
-              <p className="text-muted-foreground">
-                {searchTerm 
-                  ? `No users match "${searchTerm}"`
-                  : "No users to display"
-                }
-              </p>
-            </div>
+            <EmptyState
+              icon={Users}
+              title={searchTerm ? "No matching learners" : data ? "No rankings yet" : "Leaderboard unavailable"}
+              description={
+                searchTerm
+                  ? `Nobody matches “${searchTerm}”.`
+                  : data
+                    ? "Solve a problem to get on the board."
+                    : "We couldn't reach the server."
+              }
+              action={
+                !data && (
+                  <Button variant="outline" onClick={fetchLeaderboard}>
+                    <RefreshCw className="mr-2 h-4 w-4" /> Try again
+                  </Button>
+                )
+              }
+              className="m-2 border-0"
+            />
           )}
-        </CardContent>
-      </Card>
-
-      {/* Achievement Highlights */}
-      {leaderboardData?.users.slice(0, 3).some(user => user.achievements.length > 0) && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center space-x-2">
-              <Award className="h-5 w-5" />
-              <span>Recent Achievements</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 md:grid-cols-3">
-              {leaderboardData.users.slice(0, 3).map((entry) => (
-                <div key={entry.id} className="text-center p-4 rounded-lg bg-muted/50">
-                  <div className="font-semibold">{entry.username}</div>
-                  <div className="text-sm text-muted-foreground">Rank #{entry.rank}</div>
-                  <div className="mt-2 flex flex-wrap gap-1 justify-center">
-                    {entry.achievements.slice(0, 2).map((achievement, index) => (
-                      <Badge key={index} variant="secondary" className="text-xs">
-                        {achievement}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+        </div>
+      </section>
     </div>
   )
 }

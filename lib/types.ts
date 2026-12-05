@@ -80,6 +80,8 @@ export interface CalendarEvent {
   priority: "low" | "medium" | "high" | "urgent"
   color?: string
   googleCalendarId?: string
+  isAllDay?: boolean
+  tags?: string[]
   createdBy: number
   createdAt: string
   updatedAt: string
@@ -149,6 +151,8 @@ export interface SubmitAnswerResponse {
   newLevel?: number
   explanation?: string
   nextSuggestedProblem?: number
+  /** True when the problem was already solved before — no rewards are granted again */
+  alreadySolved?: boolean
 }
 
 // Leaderboard types
@@ -170,6 +174,9 @@ export interface LeaderboardEntry {
   joinDate: string
   lastActive: string
   isCurrentUser?: boolean
+  tier?: string
+  tierColor?: string
+  achievements?: string[]
 }
 
 export interface LeaderboardStats {
@@ -403,6 +410,11 @@ export interface Achievement {
   unlocked: boolean
   progress: number // percentage (0-100)
   unlockedDate?: string
+  /** Optional fields returned by some endpoints */
+  title?: string
+  unlockedAt?: string
+  xpReward?: number
+  coinReward?: number
 }
 
 export interface UserAchievementsResponse {

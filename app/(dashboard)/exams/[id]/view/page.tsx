@@ -62,7 +62,7 @@ export default function ExamViewPage() {
             </p>
             <Button onClick={handleClose}>
               <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Exams
+              Back to documents
             </Button>
           </div>
         </Card>
