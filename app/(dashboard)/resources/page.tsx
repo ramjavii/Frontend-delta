@@ -1,10 +1,6 @@
-"use client"
+import { redirect } from "next/navigation"
 
+// Study resources live in the Documents section.
 export default function ResourcesPage() {
-  return (
-    <div className="container mx-auto p-6">
-      <h1 className="text-2xl font-bold mb-6">Resources</h1>
-      <p>Resources functionality coming soon...</p>
-    </div>
-  )
+  redirect("/exams")
 }

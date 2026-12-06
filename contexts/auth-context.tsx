@@ -78,11 +78,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const register = async (username: string, email: string, password: string, /* role: string */) => {
+  const register = async (username: string, email: string, password: string, role?: string) => {
     setIsLoading(true)
     try {
-      // For now, we don't use role since the API doesn't require it, but we keep it for future compatibility
-      const response = await authAPI.register(email, password, username)
+      const response = await authAPI.register(email, password, username, role === "teacher" ? "teacher" : "student")
       
       // Validate that registration was successful
       if (!response || !response.success) {
@@ -108,8 +107,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const logout = () => {
-    // hybridAuth.logout()
     setUser(null)
+    // Clears the stored token so a reload doesn't restore the session
+    void authAPI.logout()
     router.push("/login")
   }
 

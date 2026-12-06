@@ -3,66 +3,34 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { BookOpen, Calendar, Home, MessageSquare, Trophy, FileText } from "lucide-react"
+import { navItems, isActive } from "@/components/nav-config"
 
-const navItems = [
-  {
-    name: "Dashboard",
-    href: "/dashboard",
-    icon: Home,
-  },
-  {
-    name: "Problems",
-    href: "/problems",
-    icon: BookOpen,
-  },
-  {
-    name: "Calendar",
-    href: "/calendar",
-    icon: Calendar,
-  },
-  {
-    name: "Forum",
-    href: "/forum",
-    icon: MessageSquare,
-  },
-  {
-    name: "Leaderboard",
-    href: "/leaderboard",
-    icon: Trophy,
-  },
-
-  {
-    name: "Mock Exams",
-    href: "/exams",
-    icon: FileText,
-  },
-]
-
-export function MainNav() {
+export function MainNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
 
   return (
-    <nav className="flex items-center space-x-6">
-      <Link href="/dashboard" className="flex items-center space-x-2">
-        <span className="font-bold text-xl text-primary">DELTA</span>
-      </Link>
-      <div className="flex items-center space-x-4">
-        {navItems.map((item) => (
+    <nav className="flex flex-col gap-1" aria-label="Main">
+      {navItems.map((item) => {
+        const active = isActive(pathname, item.href)
+        return (
           <Link
             key={item.href}
             href={item.href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center space-x-1 text-sm font-medium transition-colors hover:text-primary",
-              pathname === item.href || pathname.startsWith(`${item.href}/`) ? "text-primary" : "text-muted-foreground",
+              "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              active
+                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
             )}
           >
-            <item.icon className="h-4 w-4" />
+            {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" aria-hidden />}
+            <item.icon className={cn("h-4 w-4 shrink-0", active ? "text-primary" : "text-muted-foreground group-hover:text-foreground")} />
             <span>{item.name}</span>
           </Link>
-        ))}
-      </div>
+        )
+      })}
     </nav>
   )
 }
-

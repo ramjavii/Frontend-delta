@@ -24,10 +24,10 @@ export function TodaysFocus({ upcomingDeadlines, recommendedProblems, activeGoal
 
   const getDifficultyColor = (difficulty: string) => {
     switch (difficulty) {
-      case "easy": return "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
-      case "medium": return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300"
-      case "hard": return "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
-      default: return "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300"
+      case "easy": return "bg-green-500/10 text-green-300"
+      case "medium": return "bg-yellow-500/10 text-yellow-300"
+      case "hard": return "bg-red-500/10 text-red-300"
+      default: return "bg-muted text-foreground"
     }
   }
 
@@ -46,7 +46,7 @@ export function TodaysFocus({ upcomingDeadlines, recommendedProblems, activeGoal
           {/* Upcoming Deadlines */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-blue-600" />
+              <Calendar className="w-4 h-4 text-blue-400" />
               <h3 className="font-medium">Upcoming Deadlines</h3>
             </div>
             {upcomingDeadlines.length > 0 ? (
@@ -84,7 +84,7 @@ export function TodaysFocus({ upcomingDeadlines, recommendedProblems, activeGoal
           {/* Recommended Problems */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-green-600" />
+              <BookOpen className="w-4 h-4 text-green-400" />
               <h3 className="font-medium">Recommended Problems</h3>
             </div>
             {recommendedProblems.length > 0 ? (
@@ -124,7 +124,7 @@ export function TodaysFocus({ upcomingDeadlines, recommendedProblems, activeGoal
           {/* Active Goals */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <Target className="w-4 h-4 text-purple-600" />
+              <Target className="w-4 h-4 text-purple-400" />
               <h3 className="font-medium">Active Goals</h3>
             </div>
             {activeGoals.length > 0 ? (
@@ -143,7 +143,7 @@ export function TodaysFocus({ upcomingDeadlines, recommendedProblems, activeGoal
                         <div className="text-xs text-muted-foreground">
                           {goal.currentValue} / {goal.targetValue}
                         </div>
-                        <div className="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-1.5">
+                        <div className="w-full bg-muted rounded-full h-1.5">
                           <div
                             className="bg-purple-600 h-1.5 rounded-full transition-all"
                             style={{ width: `${progress}%` }}

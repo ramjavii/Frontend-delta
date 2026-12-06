@@ -19,6 +19,8 @@ interface MobileEventFormProps {
   onCancel: () => void
   isLoading?: boolean
   className?: string
+  /** Pre-fills the date fields when creating a new event (e.g. from a calendar day click). */
+  defaultDate?: Date
 }
 
 interface FormStep {
@@ -34,15 +36,15 @@ const FORM_STEPS: FormStep[] = [
   { id: "options", title: "Options", icon: <Bell className="h-4 w-4" /> },
 ]
 
-export function MobileEventForm({ event, onSave, onCancel, isLoading, className }: MobileEventFormProps) {
+export function MobileEventForm({ event, onSave, onCancel, isLoading, className, defaultDate }: MobileEventFormProps) {
   const [currentStep, setCurrentStep] = useState(0)
   const [formData, setFormData] = useState({
     title: "",
     description: "",
     eventType: "lecture",
-    startDate: format(new Date(), "yyyy-MM-dd"),
+    startDate: format(defaultDate ?? new Date(), "yyyy-MM-dd"),
     startTime: "09:00",
-    endDate: format(new Date(), "yyyy-MM-dd"),
+    endDate: format(defaultDate ?? new Date(), "yyyy-MM-dd"),
     endTime: "10:00",
     priority: "medium",
     color: "#3b82f6",

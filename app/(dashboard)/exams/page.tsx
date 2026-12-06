@@ -1,15 +1,26 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useEffect, useMemo, useState } from "react"
 import { Input } from "@/components/ui/input"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { mockExamAPI } from "@/lib/realApi"
 import type { PDFDocument, PDFDocumentStats } from "@/lib/types"
 import { ExamGrid } from "@/components/exams/exam-grid"
 import { ExamStatsComponent } from "@/components/exams/exam-stats"
 import { UploadDocumentForm } from "@/components/exams/upload-document-form"
-import { Search, Star, BookOpen, Download, Eye } from "lucide-react"
+import { PageHeader, StatCard } from "@/components/page-header"
+import { cn } from "@/lib/utils"
+import { BookOpen, Download, Eye, Search, Star } from "lucide-react"
+
+const tabs = [
+  { value: "all", label: "All" },
+  { value: "exam", label: "Exams" },
+  { value: "assignment", label: "Assignments" },
+  { value: "lecture-notes", label: "Lecture notes" },
+  { value: "study-guide", label: "Study guides" },
+  { value: "reference", label: "Reference" },
+  { value: "practice", label: "Practice" },
+  { value: "stats", label: "Statistics" },
+]
 
 export default function ExamsPage() {
   const [documents, setDocuments] = useState<PDFDocument[]>([])
@@ -18,178 +29,115 @@ export default function ExamsPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [activeTab, setActiveTab] = useState("all")
 
-  useEffect(() => {
-    loadDocuments()
-    loadStats()
-  }, [])
-
-  const loadDocuments = async () => {
-    try {
-      setLoading(true)
-      const documentData = (await mockExamAPI.getExams()) as PDFDocument[]
-      setDocuments(documentData)
-    } catch (error) {
-      console.error("Failed to load documents:", error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
   const loadStats = async () => {
     try {
-      const statsData = await mockExamAPI.getStats()
-      setStats(statsData as PDFDocumentStats)
+      setStats(await mockExamAPI.getStats())
     } catch (error) {
       console.error("Failed to load stats:", error)
     }
   }
 
+  useEffect(() => {
+    const loadDocuments = async () => {
+      try {
+        setLoading(true)
+        const data = await mockExamAPI.getExams()
+        setDocuments(Array.isArray(data) ? data : [])
+      } catch (error) {
+        console.error("Failed to load documents:", error)
+      } finally {
+        setLoading(false)
+      }
+    }
+    loadDocuments()
+    loadStats()
+  }, [])
+
   const handleDocumentUploaded = (newDocument: PDFDocument) => {
     setDocuments((prev) => [newDocument, ...prev])
-    loadStats() // Refresh stats
+    loadStats()
   }
 
-  const handleSearch = (query: string) => {
-    setSearchQuery(query)
-  }
+  const filteredDocuments = useMemo(() => {
+    const q = searchQuery.toLowerCase()
+    return documents.filter((doc) => {
+      const matchesSearch =
+        !q ||
+        doc.title.toLowerCase().includes(q) ||
+        doc.subject?.toLowerCase().includes(q) ||
+        doc.description?.toLowerCase().includes(q) ||
+        doc.topics?.some((t) => t.toLowerCase().includes(q))
+      const matchesTab = activeTab === "all" || doc.category === activeTab
+      return matchesSearch && matchesTab
+    })
+  }, [documents, searchQuery, activeTab])
 
-  const filteredDocuments = documents.filter((document) => {
-    // Filter by search query
-    const matchesSearch =
-      searchQuery === "" ||
-      document.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      document.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      document.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      document.topics.some((topic) => topic.toLowerCase().includes(searchQuery.toLowerCase()))
-
-    if (!matchesSearch) return false
-
-    // Filter by tab
-    if (activeTab === "exam" && document.category !== "exam") return false
-    if (activeTab === "assignment" && document.category !== "assignment") return false
-    if (activeTab === "lecture-notes" && document.category !== "lecture-notes") return false
-    if (activeTab === "study-guide" && document.category !== "study-guide") return false
-    if (activeTab === "reference" && document.category !== "reference") return false
-    if (activeTab === "practice" && document.category !== "practice") return false
-    return true
-  })
+  const countFor = (tab: string) => (tab === "all" ? documents.length : documents.filter((d) => d.category === tab).length)
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4">
-        <div className="flex justify-between items-start">
-          <div>
-            <h1 className="text-3xl font-bold">Document Center</h1>
-            <p className="text-muted-foreground">
-              Access and download PDF documents including exams, assignments, lecture notes, and study materials
-            </p>
-          </div>
-          <UploadDocumentForm onDocumentUploaded={handleDocumentUploaded} />
-        </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Documents"
+        description="Past exams, assignments, lecture notes and study material — read online or download."
+        actions={<UploadDocumentForm onDocumentUploaded={handleDocumentUploaded} />}
+      />
 
-        {/* Search Bar */}
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-          <Input
-            placeholder="Search documents by title, subject, or topic..."
-            value={searchQuery}
-            onChange={(e) => handleSearch(e.target.value)}
-            className="pl-10"
-          />
-        </div>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Documents" value={stats?.totalDocuments ?? documents.length} icon={BookOpen} tone="info" />
+        <StatCard label="Views" value={(stats?.totalViews ?? 0).toLocaleString()} icon={Eye} tone="primary" />
+        <StatCard label="Downloads" value={(stats?.totalDownloads ?? 0).toLocaleString()} icon={Download} tone="success" />
+        <StatCard
+          label="Avg. rating"
+          value={stats?.averageRating ? stats.averageRating.toFixed(1) : "—"}
+          icon={Star}
+          tone="warning"
+        />
       </div>
 
-      {/* Stats Overview */}
-      {stats && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Documents</CardTitle>
-              <BookOpen className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.totalDocuments}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Views</CardTitle>
-              <Eye className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.totalViews}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Total Downloads</CardTitle>
-              <Download className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stats.totalDownloads}</div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Average Rating</CardTitle>
-              <Star className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{}</div>
-            </CardContent>
-          </Card>
+      <div className="space-y-4">
+        <div className="flex flex-col-reverse gap-3">
+          <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+            {tabs.map((t) => (
+              <button
+                key={t.value}
+                onClick={() => setActiveTab(t.value)}
+                className={cn(
+                  "flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors",
+                  activeTab === t.value
+                    ? "border-foreground/20 bg-secondary text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t.label}
+                {t.value !== "stats" && (
+                  <span className="text-xs text-muted-foreground tabular">{countFor(t.value)}</span>
+                )}
+              </button>
+            ))}
+          </div>
+          {activeTab !== "stats" && (
+            <div className="relative max-w-md">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Search title, subject or topic…"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+          )}
         </div>
-      )}
 
-      {/* Main Content */}
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
-          <TabsTrigger value="all">All Documents</TabsTrigger>
-          <TabsTrigger value="exam">Exams</TabsTrigger>
-          <TabsTrigger value="assignment">Assignments</TabsTrigger>
-          <TabsTrigger value="lecture-notes">Lecture Notes</TabsTrigger>
-          <TabsTrigger value="study-guide">Study Guides</TabsTrigger>
-          <TabsTrigger value="reference">Reference</TabsTrigger>
-          <TabsTrigger value="practice">Practice</TabsTrigger>
-          <TabsTrigger value="stats">Statistics</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="all" className="space-y-6">
+        {activeTab === "stats" ? (
+          stats ? (
+            <ExamStatsComponent stats={stats} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Statistics are unavailable right now.</p>
+          )
+        ) : (
           <ExamGrid exams={filteredDocuments} loading={loading} />
-        </TabsContent>
-
-        <TabsContent value="exam" className="space-y-6">
-          <ExamGrid exams={filteredDocuments} loading={loading} />
-        </TabsContent>
-
-        <TabsContent value="assignment" className="space-y-6">
-          <ExamGrid exams={filteredDocuments} loading={loading} />
-        </TabsContent>
-
-        <TabsContent value="lecture-notes" className="space-y-6">
-          <ExamGrid exams={filteredDocuments} loading={loading} />
-        </TabsContent>
-
-        <TabsContent value="study-guide" className="space-y-6">
-          <ExamGrid exams={filteredDocuments} loading={loading} />
-        </TabsContent>
-
-        <TabsContent value="reference" className="space-y-6">
-          <ExamGrid exams={filteredDocuments} loading={loading} />
-        </TabsContent>
-
-        <TabsContent value="practice" className="space-y-6">
-          <ExamGrid exams={filteredDocuments} loading={loading} />
-        </TabsContent>
-
-        <TabsContent value="stats" className="space-y-6">
-          {stats && <ExamStatsComponent stats={stats} />}
-        </TabsContent>
-      </Tabs>
+        )}
+      </div>
     </div>
   )
 }

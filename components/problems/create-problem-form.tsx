@@ -1,6 +1,7 @@
 "use client"
 
 import type React from "react"
+import type { Problem } from "@/lib/types"
 
 import { useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -88,7 +89,7 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
     ) {
       toast({
         title: "Error",
-        description: "Por favor completa todos los campos obligatorios (*)",
+        description: "Please fill in all required fields (*).",
         variant: "destructive",
       })
       return
@@ -98,7 +99,7 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
     if (formData.pointValue < 1 || formData.pointValue > 1000) {
       toast({
         title: "Error",
-        description: "El valor de puntos debe estar entre 1 y 1000",
+        description: "Points must be between 1 and 1000.",
         variant: "destructive",
       })
       return
@@ -107,7 +108,7 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
     if (formData.xpValue < 1 || formData.xpValue > 500) {
       toast({
         title: "Error",
-        description: "El valor de XP debe estar entre 1 y 500",
+        description: "XP must be between 1 and 500.",
         variant: "destructive",
       })
       return
@@ -116,7 +117,7 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
     if (formData.estimatedTime < 1 || formData.estimatedTime > 180) {
       toast({
         title: "Error",
-        description: "El tiempo estimado debe estar entre 1 y 180 minutos",
+        description: "Estimated time must be between 1 and 180 minutes.",
         variant: "destructive",
       })
       return
@@ -125,7 +126,7 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
     if (formData.timeLimit < 1 || formData.timeLimit > 300) {
       toast({
         title: "Error",
-        description: "El límite de tiempo debe estar entre 1 y 300 minutos",
+        description: "Time limit must be between 1 and 300 minutes.",
         variant: "destructive",
       })
       return
@@ -136,9 +137,9 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
       await problemsAPI.createProblem({
         title: formData.title,
         description: formData.description,
-        difficulty: formData.difficulty,
+        difficulty: formData.difficulty as Problem["difficulty"],
         topic: formData.topic,
-        type: formData.type,
+        type: formData.type as Problem["type"],
         pointValue: formData.pointValue,
         xpValue: formData.xpValue,
         estimatedTime: formData.estimatedTime,
@@ -150,8 +151,8 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
       })
 
       toast({
-        title: "¡Éxito!",
-        description: "El problema ha sido creado correctamente",
+        title: "Problem created",
+        description: "The problem was added to the bank.",
       })
 
       // Reset form
@@ -175,7 +176,7 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
     } catch (error) {
       toast({
         title: "Error",
-        description: error instanceof Error ? error.message : "No se pudo crear el problema. Inténtalo de nuevo.",
+        description: error instanceof Error ? error.message : "Couldn't create the problem. Please try again.",
         variant: "destructive",
       })
       console.error("Error creating problem:", error)
@@ -200,18 +201,18 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
   ]
 
   const difficulties = [
-    { value: "easy", label: "Fácil" },
-    { value: "medium", label: "Medio" },
-    { value: "hard", label: "Difícil" },
-    { value: "expert", label: "Experto" },
+    { value: "easy", label: "Easy" },
+    { value: "medium", label: "Medium" },
+    { value: "hard", label: "Hard" },
+    { value: "expert", label: "Expert" },
   ]
 
   const problemTypes = [
-    { value: "multiple_choice", label: "Opción Múltiple" },
-    { value: "short_answer", label: "Respuesta Corta" },
-    { value: "essay", label: "Ensayo" },
-    { value: "code", label: "Código" },
-    { value: "true_false", label: "Verdadero/Falso" },
+    { value: "multiple_choice", label: "Multiple choice" },
+    { value: "short_answer", label: "Short answer" },
+    { value: "essay", label: "Essay" },
+    { value: "code", label: "Code" },
+    { value: "true_false", label: "True / false" },
   ]
 
   return (
@@ -219,38 +220,37 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
       <Alert>
         <AlertCircle className="h-4 w-4" />
         <AlertDescription>
-          <strong>Nota:</strong> Solo los profesores y administradores pueden crear problemas. Asegúrate de tener los
-          permisos necesarios.
+          <strong>Note:</strong> only teachers and administrators can create problems.
         </AlertDescription>
       </Alert>
 
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
-            Crear Nuevo Problema
+            New problem
             <Dialog open={showPreview} onOpenChange={setShowPreview}>
               <DialogTrigger asChild>
                 <Button variant="outline" size="sm">
                   <Eye className="h-4 w-4 mr-2" />
-                  Vista Previa
+                  Preview
                 </Button>
               </DialogTrigger>
               <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
                 <DialogHeader>
-                  <DialogTitle>Vista Previa del Problema</DialogTitle>
-                  <DialogDescription>Así se verá el problema para los estudiantes</DialogDescription>
+                  <DialogTitle>Problem preview</DialogTitle>
+                  <DialogDescription>This is how students will see the problem.</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 flex-wrap">
                     <Badge
                       className={
                         formData.difficulty === "easy"
-                          ? "bg-green-100 text-green-800"
+                          ? "bg-green-500/10 text-green-300"
                           : formData.difficulty === "medium"
-                            ? "bg-yellow-100 text-yellow-800"
+                            ? "bg-yellow-500/10 text-yellow-300"
                             : formData.difficulty === "hard"
-                              ? "bg-red-100 text-red-800"
-                              : "bg-purple-100 text-purple-800"
+                              ? "bg-red-500/10 text-red-300"
+                              : "bg-purple-500/10 text-purple-300"
                       }
                     >
                       {difficulties.find((d) => d.value === formData.difficulty)?.label || formData.difficulty}
@@ -260,17 +260,17 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
                       {problemTypes.find((t) => t.value === formData.type)?.label || formData.type}
                     </Badge>
                     <span className="text-sm text-muted-foreground">
-                      {formData.pointValue} pts • {formData.xpValue} XP • ~{formData.estimatedTime}min • Límite:{" "}
+                      {formData.pointValue} pts • {formData.xpValue} XP • ~{formData.estimatedTime}min • Limit:{" "}
                       {formData.timeLimit}min
                     </span>
                   </div>
                   <div>
-                    <h3 className="text-lg font-semibold">{formData.title || "Título del problema"}</h3>
-                    <p className="text-muted-foreground mt-2">{formData.description || "Descripción del problema"}</p>
+                    <h3 className="text-lg font-semibold">{formData.title || "Problem title"}</h3>
+                    <p className="text-muted-foreground mt-2">{formData.description || "Problem description"}</p>
                   </div>
                   {formData.concepts.length > 0 && (
                     <div>
-                      <Label className="text-sm font-medium">Conceptos:</Label>
+                      <Label className="text-sm font-medium">Concepts:</Label>
                       <div className="flex flex-wrap gap-1 mt-1">
                         {formData.concepts.map((concept, index) => (
                           <Badge key={index} variant="secondary" className="text-xs">
@@ -282,7 +282,7 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
                   )}
                   {formData.tags.length > 0 && (
                     <div>
-                      <Label className="text-sm font-medium">Etiquetas:</Label>
+                      <Label className="text-sm font-medium">Tags:</Label>
                       <div className="flex flex-wrap gap-1 mt-1">
                         {formData.tags.map((tag, index) => (
                           <Badge key={index} variant="outline" className="text-xs">
@@ -297,28 +297,28 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
             </Dialog>
           </CardTitle>
           <CardDescription>
-            Completa la información para crear un nuevo problema. Los campos marcados con (*) son obligatorios.
+            Fields marked with (*) are required.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Información Básica */}
+            {/* Basic information */}
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="title">Título *</Label>
+                <Label htmlFor="title">Title *</Label>
                 <Input
                   id="title"
                   value={formData.title}
                   onChange={(e) => handleInputChange("title", e.target.value)}
-                  placeholder="Ej: Resolver ecuación cuadrática"
+                  placeholder="e.g. Solve a quadratic equation"
                   required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="topic">Tema *</Label>
+                <Label htmlFor="topic">Topic *</Label>
                 <Select value={formData.topic} onValueChange={(value) => handleInputChange("topic", value)}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Selecciona un tema" />
+                    <SelectValue placeholder="Choose a topic" />
                   </SelectTrigger>
                   <SelectContent>
                     {topics.map((topic) => (
@@ -332,24 +332,24 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description">Descripción del Problema *</Label>
+              <Label htmlFor="description">Problem statement *</Label>
               <Textarea
                 id="description"
                 value={formData.description}
                 onChange={(e) => handleInputChange("description", e.target.value)}
-                placeholder="Describe el problema de manera clara y detallada..."
+                placeholder="Describe the problem clearly and completely…"
                 className="min-h-[120px]"
                 required
               />
             </div>
 
-            {/* Configuración del Problema */}
+            {/* Problem settings */}
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-2">
-                <Label htmlFor="difficulty">Dificultad *</Label>
+                <Label htmlFor="difficulty">Difficulty *</Label>
                 <Select value={formData.difficulty} onValueChange={(value) => handleInputChange("difficulty", value)}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Selecciona" />
+                    <SelectValue placeholder="Select" />
                   </SelectTrigger>
                   <SelectContent>
                     {difficulties.map((difficulty) => (
@@ -361,10 +361,10 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="type">Tipo de Problema *</Label>
+                <Label htmlFor="type">Problem type *</Label>
                 <Select value={formData.type} onValueChange={(value) => handleInputChange("type", value)}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Selecciona" />
+                    <SelectValue placeholder="Select" />
                   </SelectTrigger>
                   <SelectContent>
                     {problemTypes.map((type) => (
@@ -376,7 +376,7 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="pointValue">Puntos (1-1000)</Label>
+                <Label htmlFor="pointValue">Points (1–1000)</Label>
                 <Input
                   id="pointValue"
                   type="number"
@@ -390,7 +390,7 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
 
             <div className="grid gap-4 md:grid-cols-3">
               <div className="space-y-2">
-                <Label htmlFor="xpValue">XP (1-500)</Label>
+                <Label htmlFor="xpValue">XP (1–500)</Label>
                 <Input
                   id="xpValue"
                   type="number"
@@ -401,7 +401,7 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="estimatedTime">Tiempo Estimado (1-180 min)</Label>
+                <Label htmlFor="estimatedTime">Estimated time (1–180 min)</Label>
                 <Input
                   id="estimatedTime"
                   type="number"
@@ -412,7 +412,7 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="timeLimit">Límite de Tiempo (1-300 min)</Label>
+                <Label htmlFor="timeLimit">Time limit (1–300 min)</Label>
                 <Input
                   id="timeLimit"
                   type="number"
@@ -426,25 +426,25 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
 
             <Separator />
 
-            {/* Respuesta y Explicación */}
+            {/* Answer and explanation */}
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="correctAnswer">Respuesta Correcta *</Label>
+                <Label htmlFor="correctAnswer">Correct answer *</Label>
                 <Textarea
                   id="correctAnswer"
                   value={formData.correctAnswer}
                   onChange={(e) => handleInputChange("correctAnswer", e.target.value)}
-                  placeholder="Ingresa la respuesta correcta..."
+                  placeholder="Enter the correct answer…"
                   required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="explanation">Explicación (Opcional)</Label>
+                <Label htmlFor="explanation">Explanation (optional)</Label>
                 <Textarea
                   id="explanation"
                   value={formData.explanation}
                   onChange={(e) => handleInputChange("explanation", e.target.value)}
-                  placeholder="Explica cómo resolver el problema..."
+                  placeholder="Explain how to solve the problem…"
                 />
               </div>
             </div>
@@ -453,12 +453,12 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
 
             {/* Conceptos */}
             <div className="space-y-3">
-              <Label>Conceptos Clave</Label>
+              <Label>Key concepts</Label>
               <div className="flex gap-2">
                 <Input
                   value={newConcept}
                   onChange={(e) => setNewConcept(e.target.value)}
-                  placeholder="Ej: ecuaciones cuadráticas"
+                  placeholder="e.g. quadratic equations"
                   onKeyPress={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault()
@@ -497,12 +497,12 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
 
             {/* Tags */}
             <div className="space-y-3">
-              <Label>Etiquetas</Label>
+              <Label>Tags</Label>
               <div className="flex gap-2">
                 <Input
                   value={newTag}
                   onChange={(e) => setNewTag(e.target.value)}
-                  placeholder="Ej: examen, práctica"
+                  placeholder="e.g. exam, practice"
                   onKeyPress={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault()
@@ -545,11 +545,11 @@ export function CreateProblemForm({ onSuccess }: CreateProblemFormProps) {
             <div className="flex justify-end gap-3">
               <Button type="button" variant="outline" onClick={() => setShowPreview(true)}>
                 <Eye className="h-4 w-4 mr-2" />
-                Vista Previa
+                Preview
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 <Save className="h-4 w-4 mr-2" />
-                {isSubmitting ? "Creando..." : "Crear Problema"}
+                {isSubmitting ? "Creating…" : "Create problem"}
               </Button>
             </div>
           </form>

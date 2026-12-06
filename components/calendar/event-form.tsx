@@ -20,16 +20,18 @@ interface EventFormProps {
   onCancel: () => void
   isLoading?: boolean
   className?: string
+  /** Pre-fills the date fields when creating a new event (e.g. from a calendar day click). */
+  defaultDate?: Date
 }
 
-export function EventForm({ event, onSave, onCancel, isLoading, className }: EventFormProps) {
+export function EventForm({ event, onSave, onCancel, isLoading, className, defaultDate }: EventFormProps) {
   const [formData, setFormData] = useState({
     title: "",
     description: "",
     eventType: "lecture",
-    startDate: format(new Date(), "yyyy-MM-dd"),
+    startDate: format(defaultDate ?? new Date(), "yyyy-MM-dd"),
     startTime: "09:00",
-    endDate: format(new Date(), "yyyy-MM-dd"),
+    endDate: format(defaultDate ?? new Date(), "yyyy-MM-dd"),
     endTime: "10:00",
     priority: "medium",
     color: "#3b82f6",

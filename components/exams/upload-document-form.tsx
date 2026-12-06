@@ -211,7 +211,7 @@ export function UploadDocumentForm({ onDocumentUploaded }: UploadDocumentFormPro
           {/* File Upload */}
           <div className="space-y-2">
             <Label htmlFor="pdf-file">PDF File *</Label>
-            <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+            <div className="border-2 border-dashed border-border rounded-lg p-6 text-center">
               {selectedFile ? (
                 <div className="space-y-2">
                   <FileText className="h-12 w-12 text-blue-500 mx-auto" />
@@ -223,7 +223,7 @@ export function UploadDocumentForm({ onDocumentUploaded }: UploadDocumentFormPro
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <Upload className="h-12 w-12 text-gray-400 mx-auto" />
+                  <Upload className="h-12 w-12 text-muted-foreground mx-auto" />
                   <p>Click to select a PDF file or drag and drop</p>
                   <Input id="pdf-file" type="file" accept=".pdf" onChange={handleFileSelect} className="hidden" />
                   <Button type="button" variant="outline" onClick={() => document.getElementById("pdf-file")?.click()}>

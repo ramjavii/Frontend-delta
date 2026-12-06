@@ -123,28 +123,28 @@ export function CalendarView({ events, onEventClick, onDateClick }: CalendarView
   return (
     <div className="calendar-container">
       {/* Calendar header */}
-      <div className="flex items-center justify-between p-4 border-b border-[#222]">
+      <div className="flex items-center justify-between p-4 border-b border-border">
         <div className="text-xl font-semibold">{formatMonthYear(currentDate)}</div>
         <div className="flex items-center gap-2">
           <button
             onClick={goToToday}
-            className="px-3 py-1 text-sm bg-[#151515] hover:bg-[#222] rounded-full transition-all"
+            className="px-3 py-1 text-sm bg-muted hover:bg-accent rounded-full transition-all"
           >
             Today
           </button>
-          <button onClick={goToPreviousMonth} className="p-1 bg-[#151515] hover:bg-[#222] rounded-full transition-all">
+          <button onClick={goToPreviousMonth} className="p-1 bg-muted hover:bg-accent rounded-full transition-all">
             <ChevronLeft className="h-5 w-5" />
           </button>
-          <button onClick={goToNextMonth} className="p-1 bg-[#151515] hover:bg-[#222] rounded-full transition-all">
+          <button onClick={goToNextMonth} className="p-1 bg-muted hover:bg-accent rounded-full transition-all">
             <ChevronRight className="h-5 w-5" />
           </button>
         </div>
       </div>
 
       {/* Weekday headers */}
-      <div className="grid grid-cols-7 text-center py-3 border-b border-[#222]">
+      <div className="grid grid-cols-7 text-center py-3 border-b border-border">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-          <div key={day} className="text-sm font-medium text-gray-400">
+          <div key={day} className="text-sm font-medium text-muted-foreground">
             {day}
           </div>
         ))}
@@ -161,15 +161,15 @@ export function CalendarView({ events, onEventClick, onDateClick }: CalendarView
               key={index}
               onClick={() => onDateClick(day)}
               className={cn(
-                "min-h-[100px] p-1 border-b border-r border-[#222] relative cursor-pointer hover:bg-[#151515] transition-all",
-                isToday(day) ? "bg-[#151515]" : "",
+                "min-h-[100px] p-1 border-b border-r border-border relative cursor-pointer hover:bg-muted transition-all",
+                isToday(day) ? "bg-muted" : "",
                 !isCurrentMonthDay ? "opacity-40" : "",
               )}
             >
               <div
                 className={cn(
                   "text-sm font-medium p-1 rounded-full w-7 h-7 flex items-center justify-center",
-                  isToday(day) ? "bg-[var(--accent-blue)] text-white" : "",
+                  isToday(day) ? "bg-primary text-white" : "",
                 )}
               >
                 {day.getDate()}
@@ -184,7 +184,7 @@ export function CalendarView({ events, onEventClick, onDateClick }: CalendarView
                       e.stopPropagation()
                       onEventClick(event)
                     }}
-                    className="text-xs p-1.5 rounded-md cursor-pointer truncate bg-[#151515] hover:bg-[#1a1a1a] transition-all"
+                    className="text-xs p-1.5 rounded-md cursor-pointer truncate bg-muted hover:bg-accent transition-all"
                     style={{
                       borderLeft: `3px solid ${getPriorityColor(event.priority)}`,
                     }}
@@ -193,7 +193,7 @@ export function CalendarView({ events, onEventClick, onDateClick }: CalendarView
                   </div>
                 ))}
                 {dayEvents.length > 3 && (
-                  <div className="text-xs text-center text-gray-400">+{dayEvents.length - 3} more</div>
+                  <div className="text-xs text-center text-muted-foreground">+{dayEvents.length - 3} more</div>
                 )}
               </div>
             </div>
